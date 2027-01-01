@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bramble, the pullable face</title>
-<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. A face-stretch toy drawn live on a canvas.">
+<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. Spoken or typed commands can also change how he looks: the colour of his face, nose, eyes, sweater or sprout, the shape and size of his nose, bigger or smaller eyes and ears, and moods such as sad, surprised, sleepy or grumpy. A face-stretch toy drawn live on a canvas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap" rel="stylesheet">
 <style>
@@ -98,7 +98,7 @@ body.math .play-only{display:none}
     <button type="submit">Go</button>
   </form>
 </div>
-<p id="heard" class="play-only" aria-live="polite">Say or type things like “pull the left ear up”, “pinch both cheeks a lot”, “clay face on”, “snap back”.</p>
+<p id="heard" class="play-only" aria-live="polite">Say or type things like “pull the left ear up”, “make his face blue”, “give him a pointy nose”, “bigger eyes”, “look sad”, “clay face on”, “snap back”.</p>
 
 </main>
 <script>
@@ -282,7 +282,45 @@ function radial(cx, cy, r, stops) {
 }
 
 /* ---------- Bramble's fixed shapes (rest pose) ---------- */
-const OUTLINE = '#2f4f25';
+let OUTLINE = '#2f4f25';
+/* the look: colours, nose shape, sizes and mood can all be changed by command */
+const NAMED = {red: '#d8453b', orange: '#ef8a2b', yellow: '#f2cf3a', green: '#74b34c', blue: '#4a90d9', purple: '#9a57bd', violet: '#9a57bd',
+  pink: '#ee7fb0', brown: '#9a6a3c', black: '#3d3d44', white: '#f2efe6', gray: '#9aa0a6', grey: '#9aa0a6', silver: '#b9bec4', teal: '#2fa99a',
+  turquoise: '#2fa99a', gold: '#e0a92e', lime: '#a4d63c', navy: '#2f4f8f', magenta: '#d64fb0'};
+const LOOK0 = {skin: '#74b34c', nose: '#9a57bd', sweater: '#e0a32e', leaf: '#86c953', eye: '#1f2a18', cheek: '#fa968c',
+  noseShape: 'round', noseScale: 1, eyeScale: 1, earScale: 1, mood: 'happy'};
+const look = Object.assign({}, LOOK0), C = {};
+function mix(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); let o = '#';
+  for (const sh of [16, 8, 0]) { const x = (pa >> sh) & 255, y = (pb >> sh) & 255; o += Math.round(x + (y - x) * t).toString(16).padStart(2, '0'); }
+  return o;
+}
+const lighten = (h, t) => mix(h, '#ffffff', t), darken = (h, t) => mix(h, '#000000', t);
+const EAR0 = [[138, 322], [72, 280], [10, 256], [34, 330], [80, 398], [142, 424]];
+const EARIN0 = [[128, 338], [84, 306], [42, 290], [58, 334], [90, 378], [130, 396]];
+let nosePts, noseShine, earL, earR, earInL, earInR, winkT = -9;
+function applyLook() {
+  OUTLINE = darken(look.skin, 0.58);
+  C.head = [[0, lighten(look.skin, 0.32)], [0.55, look.skin], [1, darken(look.skin, 0.26)]];
+  C.ear = darken(look.skin, 0.06); C.brow = darken(look.skin, 0.42);
+  C.nose = [[0, lighten(look.nose, 0.38)], [0.6, look.nose], [1, darken(look.nose, 0.3)]]; C.noseLine = darken(look.nose, 0.58);
+  C.sw = [[0, lighten(look.sweater, 0.14)], [1, darken(look.sweater, 0.12)]]; C.swLine = darken(look.sweater, 0.42); C.collar = lighten(look.sweater, 0.5);
+  C.leafB = lighten(look.leaf, 0.16); C.stem = darken(look.leaf, 0.22); C.leafLine = darken(look.leaf, 0.58);
+  const cx = 300, cy = 408, k = look.noseScale, e = look.earScale; let raw;
+  if (look.noseShape === 'long') raw = ell(cx, cy + 14, 34, 68);
+  else if (look.noseShape === 'wide') raw = ell(cx, cy, 74, 34);
+  else if (look.noseShape === 'pointy') raw = smooth([[300, 350], [318, 392], [352, 440], [300, 450], [248, 440], [282, 392]], true, 8);
+  else if (look.noseShape === 'square') { raw = []; for (let i = 0; i < 48; i++) { const t = i / 48 * 6.2832, c = Math.cos(t), s = Math.sin(t);
+      raw.push([cx + 47 * Math.sign(c) * Math.pow(Math.abs(c), 0.35), cy + 41 * Math.sign(s) * Math.pow(Math.abs(s), 0.35)]); } }
+  else if (look.noseShape === 'heart') { raw = []; for (let i = 0; i < 56; i++) { const t = i / 56 * 6.2832;
+      raw.push([cx + 3.2 * 16 * Math.pow(Math.sin(t), 3), cy - 4 - 3.2 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]); } }
+  else raw = ell(cx, cy, 50, 42);
+  const sc = pts => pts.map(p => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
+  nosePts = sc(raw);
+  noseShine = sc(look.noseShape === 'pointy' ? ell(289, 408, 11, 7, -0.9, 20) : look.noseShape === 'heart' ? ell(278, 386, 11, 7, -0.5, 20) : ell(283, 391, 14, 8, -0.5, 20));
+  const es = pts => smooth(pts.map(p => [140 + (p[0] - 140) * e, 372 + (p[1] - 372) * e]), true, 8);
+  earL = es(EAR0); earR = mirror(earL); earInL = es(EARIN0); earInR = mirror(earInL);
+}
 const headPts = (() => {
   const p = [];
   for (let i = 0; i < 72; i++) {
@@ -293,18 +331,14 @@ const headPts = (() => {
 })();
 const bodyPts = smooth([[140, 720], [158, 622], [225, 566], [375, 566], [442, 622], [460, 720]], true, 8);
 const collarPts = quad([214, 580], [300, 640], [386, 580], 20);
-const earL = smooth([[138, 322], [72, 280], [10, 256], [34, 330], [80, 398], [142, 424]], true, 8);
-const earR = mirror(earL);
-const earInL = smooth([[128, 338], [84, 306], [42, 290], [58, 334], [90, 378], [130, 396]], true, 8);
-const earInR = mirror(earInL);
 const stem = smooth([[300, 204], [295, 164], [306, 128], [312, 96]], false, 8);
 const leafA = ell(279, 72, 40, 16, 0.62), leafB = ell(346, 70, 36, 15, -0.66);
 const ribA = [[312, 96], [279, 72], [250, 50]], ribB = [[312, 96], [346, 70], [372, 50]];
 const cheekL = ell(166, 442, 38, 27), cheekR = ell(434, 442, 38, 27);
 const freckles = [[150, 410], [172, 402], [190, 416], [410, 416], [428, 402], [450, 410]];
-const nosePts = ell(300, 408, 50, 42), noseShine = ell(283, 391, 14, 8, -0.5, 20);
 const tooth = [[314, 488], [342, 488], [342, 524], [314, 524]];
 const EYES = [[228, 335], [372, 335]];
+applyLook();
 
 /* ---------- sound: everything is synthesised, nothing is played from a file ---------- */
 let AC = null, master = null, creak = null, soundOn = true, lastLen = 0, noiseBuf = null;
@@ -395,39 +429,41 @@ function draw() {
   const sc = cv.width / W;
   ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const s = surprise;
+  const s = Math.max(surprise, look.mood === 'surprised' ? 0.85 : 0);
 
   // ground shadow
   ctx.fillStyle = 'rgba(0,0,0,.16)';
   ctx.beginPath(); ctx.ellipse(300, 676, 190, 16, 0, 0, Math.PI * 2); ctx.fill();
 
   // sweater
-  fill(bodyPts, radial(300, 600, 200, [[0, '#f0b63f'], [1, '#c9821d']]));
-  line(bodyPts, '#8a5712', 3, true);
-  line(collarPts, '#8a5712', 12); line(collarPts, '#f7d27a', 7);
+  fill(bodyPts, radial(300, 600, 200, C.sw));
+  line(bodyPts, C.swLine, 3, true);
+  line(collarPts, C.swLine, 12); line(collarPts, C.collar, 7);
 
   // sprout
-  line(stem, OUTLINE, 12); line(stem, '#5fa342', 7);
-  fill(leafA, '#86c953'); line(leafA, OUTLINE, 2.5, true); line(ribA, 'rgba(47,79,37,.55)', 2);
-  fill(leafB, '#9bd663'); line(leafB, OUTLINE, 2.5, true); line(ribB, 'rgba(47,79,37,.55)', 2);
+  line(stem, C.leafLine, 12); line(stem, C.stem, 7);
+  fill(leafA, look.leaf); line(leafA, C.leafLine, 2.5, true); line(ribA, 'rgba(47,79,37,.55)', 2);
+  fill(leafB, C.leafB); line(leafB, C.leafLine, 2.5, true); line(ribB, 'rgba(47,79,37,.55)', 2);
 
   // ears
   for (const [o, inn] of [[earL, earInL], [earR, earInR]]) {
-    fill(o, '#6fae48'); line(o, OUTLINE, 3, true); fill(inn, '#d9917f');
+    fill(o, C.ear); line(o, OUTLINE, 3, true); fill(inn, '#d9917f');
   }
 
   // head
-  fill(headPts, radial(248, 300, 340, [[0, '#a6d672'], [0.55, '#74b34c'], [1, '#4d8a38']]));
+  fill(headPts, radial(248, 300, 340, C.head));
   line(headPts, OUTLINE, 3.5, true);
 
   // cheeks and freckles
-  fill(cheekL, 'rgba(250,150,140,.6)'); fill(cheekR, 'rgba(250,150,140,.6)');
+  ctx.globalAlpha = 0.6; fill(cheekL, look.cheek); fill(cheekR, look.cheek); ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(47,79,37,.5)';
   for (const f of freckles) { const q = wp(f[0], f[1]); ctx.beginPath(); ctx.arc(q[0], q[1], 3.2, 0, 6.3); ctx.fill(); }
 
   // mouth: a grin that pops open when he is stretched
-  const open = 0.1 + 0.9 * s, L = [222, 490], R = [378, 490];
-  const lipTop = quad(L, [300, 508 - 10 * s], R), lipBot = quad(R, [300, 528 + 96 * open], L);
+  const open = 0.1 + 0.9 * s, frown = look.mood === 'sad' || look.mood === 'angry';
+  const L = [222, frown ? 514 : 490], R = [378, frown ? 514 : 490];
+  const lipTop = frown ? quad(L, [300, 472], R) : quad(L, [300, 508 - 10 * s], R);
+  const lipBot = frown ? quad(R, [300, 486 + 96 * open], L) : quad(R, [300, 528 + 96 * open], L);
   const mouth = lipTop.concat(lipBot);
   fill(mouth, '#3a1730');
   ctx.save(); trace(mouth); ctx.clip();
@@ -437,25 +473,28 @@ function draw() {
   line(mouth, OUTLINE, 3.5, true);
 
   // eyes follow the pointer
+  const E = look.eyeScale, lid = look.mood === 'sleepy' ? 0.5 : 1;
   for (const [ex, ey] of EYES) {
-    const eye = ell(ex, ey, 44, Math.max(3, 50 * (1 + 0.14 * s) * blink));
+    const wk = ex > 300 && clock - winkT < 0.45 ? 0.06 : 1;
+    const eye = ell(ex, ey, 44 * E, Math.max(3, 50 * E * (1 + 0.14 * s) * blink * lid * wk));
     fill(eye, '#fffdf4');
     ctx.save(); trace(eye); ctx.clip();
-    const lx = lookX - ex, ly = lookY - ey, ld = Math.hypot(lx, ly) || 1, reach = Math.min(17, ld * 0.09);
-    const px = ex + lx / ld * reach, py = ey + ly / ld * reach, pr = 20 - 6 * s;
-    fill(ell(px, py, pr, pr, 0, 24), '#1f2a18');
+    const lx = lookX - ex, ly = lookY - ey, ld = Math.hypot(lx, ly) || 1, reach = Math.min(17, ld * 0.09) * E;
+    const px = ex + lx / ld * reach, py = ey + ly / ld * reach, pr = (20 - 6 * s) * E;
+    fill(ell(px, py, pr, pr, 0, 24), look.eye);
     fill(ell(px - 6, py - 7, 6, 6, 0, 14), '#fff');
     ctx.restore();
     line(eye, OUTLINE, 3, true);
   }
 
   // brows
-  const bl = smooth([[186, 276 - 14 * s], [228, 262 - 20 * s], [268, 277 - 12 * s]], false, 6);
-  line(bl, '#3a6b2c', 11); line(mirror(bl), '#3a6b2c', 11);
+  const bm = look.mood === 'sad' ? [6, 2, -18] : look.mood === 'angry' ? [-12, 4, 12] : [0, 0, 0], by = -26 * (E - 1);
+  const bl = smooth([[186, 276 - 14 * s + bm[0] + by], [228, 262 - 20 * s + bm[1] + by], [268, 277 - 12 * s + bm[2] + by]], false, 6);
+  line(bl, C.brow, 11); line(mirror(bl), C.brow, 11);
 
   // nose
-  fill(nosePts, radial(286, 394, 70, [[0, '#cf8fe6'], [0.6, '#9a57bd'], [1, '#6f3794']]));
-  line(nosePts, '#4a2466', 3, true);
+  fill(nosePts, radial(286, 394, 70 * Math.max(1, look.noseScale), C.nose));
+  line(nosePts, C.noseLine, 3, true);
   fill(noseShine, 'rgba(255,255,255,.6)');
 
   if (clay && layers.length && !unwinding) {
@@ -629,12 +668,36 @@ const ALL = ['nose', 'cheekL', 'cheekR', 'earL', 'earR', 'sprout', 'mouth'];
 const cmdQ = []; let cmdGap = 0;
 
 function parse(text) {                    // plain words in, a list of actions out
-  const acts = []; let lastPulls = [];
+  const acts = []; let lastPulls = [], lastPart = null;
   const clauses = text.toLowerCase().replace(/[^a-z0-9' ,.;]/g, ' ').split(/\s*(?:,|\.|;|\band then\b|\bthen\b|\band\b|\bplus\b)\s*/);
   for (let c of clauses) {
     c = ' ' + c.trim() + ' ';
     if (c.trim() === '') continue;
     const feats = [], dirs = [];
+    const pullVerb = /\b(pull|stretch|tug|yank|pinch|drag|flick|honk|poke|squeeze|tweak|grab)\b/.test(c);
+    if (/\b(reset|normal|original|default|usual)\b/.test(c) && /\b(looks?|colou?rs?|shape|style|appearance)\b/.test(c)) { acts.push({type: 'look', reset: true, say: 'Back to my usual look.'}); lastPulls = []; continue; }
+    if (!pullVerb) {
+      const found = /\b(nose|snout)\b/.test(c) ? 'nose' : /\b(shirt|sweater|jumper|top|clothes|jacket|hoodie)\b/.test(c) ? 'sweater'
+        : /\b(sprout|leaf|leaves|plant|hair|stem)\b/.test(c) ? 'leaf' : /\beyes?\b/.test(c) ? 'eye' : /\bcheeks?\b/.test(c) ? 'cheek'
+        : /\bears?\b/.test(c) ? 'ear' : /\b(face|skin|head|him|he|bramble|body|goblin)\b/.test(c) ? 'skin' : null;
+      const part = found || lastPart || 'skin', label = {skin: 'face', leaf: 'sprout', eye: 'eyes', ear: 'ears', cheek: 'cheeks'}[part] || part;
+      const a = {type: 'look'}; let got = false;
+      const col = Object.keys(NAMED).find(k => new RegExp('\\b' + k + '\\b').test(c));
+      if (col) { a.color = [part === 'ear' ? 'skin' : part, col]; a.say = 'A ' + col + ' ' + (part === 'ear' ? 'face' : label) + '.'; got = true; }
+      const sh = part === 'nose' && (c.match(/\b(round|circle|long|pointy|pointed|triangle|square|wide|flat|heart|button)\b/) || [])[1];
+      if (sh) { a.shape = {circle: 'round', button: 'round', pointed: 'pointy', triangle: 'pointy', flat: 'wide'}[sh] || sh; a.say = 'A ' + a.shape + ' nose.'; got = true; }
+      if (part === 'nose' || part === 'eye' || part === 'ear') {
+        if (/\b(big|bigger|large|larger|huge|giant|grow|enormous|biggest)\b/.test(c)) { a.size = [part, 1]; a.say = 'Bigger ' + label + '.'; got = true; }
+        else if (/\b(small|smaller|tiny|little|shrink|mini|smallest)\b/.test(c)) { a.size = [part, -1]; a.say = 'Smaller ' + label + '.'; got = true; }
+      }
+      const md = (c.match(/\b(happy|smile|smiling|cheerful|sad|frown|frowning|unhappy|surprised|shocked|amazed|sleepy|tired|angry|mad|grumpy|cross)\b/) || [])[1];
+      if (md) { a.mood = {smile: 'happy', smiling: 'happy', cheerful: 'happy', frown: 'sad', frowning: 'sad', unhappy: 'sad', shocked: 'surprised', amazed: 'surprised',
+          tired: 'sleepy', mad: 'angry', grumpy: 'angry', cross: 'angry'}[md] || md; a.say = {happy: 'Happy again.', sad: 'Feeling sad.', surprised: 'Whoa!', sleepy: 'So sleepy.', angry: 'Grumpy face.'}[a.mood]; got = true; }
+      if (/\bwink\b/.test(c)) { a.wink = true; a.say = 'Wink.'; got = true; }
+      if (/\bblink\b/.test(c)) { a.blink = true; a.say = 'Blink.'; got = true; }
+      if (got) { acts.push(a); lastPart = found || lastPart; lastPulls = []; continue; }
+    }
+    lastPart = null;
     const sided = (word, L, R) => {
       const m = c.match(new RegExp('\\b(left|right|both)?\\s*' + word + '(s)?\\b'));
       if (!m) return;
@@ -693,6 +756,20 @@ function runAction(a) {
   } else if (a.type === 'clay') { if (clay !== a.on) clayBtn.click(); }
   else if (a.type === 'mesh') { if (showMesh !== a.on) meshBtn.click(); }
   else if (a.type === 'sound') { if (soundOn !== a.on) soundBtn.click(); }
+  else if (a.type === 'look') {
+    if (a.reset) Object.assign(look, LOOK0);
+    if (a.color) look[a.color[0]] = NAMED[a.color[1]];
+    if (a.shape) look.noseShape = a.shape;
+    if (a.size) {
+      const key = a.size[0] + 'Scale', lim = {nose: [0.5, 2], eye: [0.6, 1.45], ear: [0.6, 1.3]}[a.size[0]];
+      look[key] = Math.max(lim[0], Math.min(lim[1], look[key] * (a.size[1] > 0 ? 1.3 : 0.77)));
+    }
+    if (a.mood) look.mood = a.mood;
+    if (a.wink) winkT = clock;
+    if (a.blink) blinkT = 0;
+    applyLook(); quip.textContent = a.say; audio(); GRAB_SOUND.other();
+    for (let n = 0; n < N; n++) { const q = Math.hypot(rx[n] - 300, ry[n] - 385) || 1; vx[n] += (rx[n] - 300) / q * 90; vy[n] += (ry[n] - 385) / q * 90; }   // a little pop
+  }
   else if (a.type === 'wiggle') {
     const ph = Math.random() * 6.3;
     for (let n = 0; n < N; n++) { vx[n] += Math.sin(ry[n] * 0.03 + ph) * 700; vy[n] += Math.cos(rx[n] * 0.03 + ph) * 450; }

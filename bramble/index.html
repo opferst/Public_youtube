@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bramble, the pullable face</title>
-<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. A face-stretch toy drawn live on a canvas.">
+<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. A face-stretch toy drawn live on a canvas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap" rel="stylesheet">
 <style>
@@ -26,7 +26,7 @@ h1 em{font-weight:500;color:var(--accent)}
 .sub{margin:0;color:var(--soft);font-size:15px}
 </style>
 <h1>Meet <em>Bramble.</em></h1>
-<p class="sub">He’s all springs. Grab his nose, a cheek, an ear — then let go.</p>
+<p class="sub play-only">He’s all springs. Grab his nose, a cheek, an ear — then let go.</p>
 
 <style>
 #stage{display:block;width:min(100%,560px,calc((100dvh - 250px)*6/7));min-width:240px;aspect-ratio:6/7;margin:6px auto 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -43,13 +43,44 @@ button:hover{border-color:var(--accent)}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 </style>
-<div class="row" role="group" aria-label="Pull a feature for me">
+<style>
+body.math .play-only{display:none}
+#mathPanel{width:100%;margin:0 0 12px}
+.mprompt{margin:0;font:600 clamp(22px,6vw,28px)/1.25 system-ui,-apple-system,sans-serif}
+.mprompt b{font:600 1.7em/1 Fraunces,Georgia,serif;color:var(--accent);padding:0 .12em}
+.mdots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 0;min-height:40px}
+.mdots span{width:40px;height:40px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font:700 20px/1 system-ui,sans-serif;color:transparent}
+.mdots span.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.mstars{margin:8px 0 0;font-size:30px;letter-spacing:4px;color:var(--accent)}
+#mNext{margin-top:10px;min-height:56px;padding:0 28px;font-size:20px;background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.grown{margin:14px auto 0;max-width:340px;font-size:14px;color:var(--soft);text-align:left}
+.grown summary{cursor:pointer;text-align:center;min-height:32px}
+.grown label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+.grown select{font:16px system-ui,sans-serif;min-height:40px;padding:0 8px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px}
+.grown input{width:22px;height:22px}
+</style>
+<section id="mathPanel" hidden aria-label="Math mode">
+  <p id="mPrompt" class="mprompt" aria-live="polite"></p>
+  <div id="mDots" class="mdots" aria-hidden="true"></div>
+  <p id="mStars" class="mstars"></p>
+  <button id="mNext" hidden>Next ▶</button>
+  <details class="grown">
+    <summary>Grown-ups</summary>
+    <label>Skill <select id="mSkill"><option value="count">Counting pulls</option><option value="half">Whole and half</option><option value="both">Both, taking turns</option></select></label>
+    <label>Count up to <select id="mMax"><option>3</option><option selected>5</option><option>10</option></select></label>
+    <label>Read prompts aloud <input id="mSpeak" type="checkbox" checked></label>
+  </details>
+</section>
+<div class="row play-only" role="group" aria-label="Pull a feature for me">
   <button data-act="nose">Honk the nose</button>
   <button data-act="cheek">Pinch a cheek</button>
   <button data-act="ear">Tug an ear</button>
   <button data-act="sprout">Flick the sprout</button>
   <button id="clayBtn" aria-pressed="false">Clay-Face</button>
   <button id="meshBtn" aria-pressed="false">Show the springs</button>
+</div>
+<div class="row" style="margin-top:8px">
+  <button id="mathBtn" aria-pressed="false">Math mode</button>
   <button id="soundBtn" aria-pressed="true">Sound on</button>
 </div>
 
@@ -60,14 +91,14 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
 #cmd:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #heard{margin:10px 0 0;font-size:14px;color:var(--soft);min-height:2.9em}
 </style>
-<div class="voice">
+<div class="voice play-only">
   <button id="micBtn" aria-pressed="false">Voice control</button>
   <form id="cmdForm">
     <input id="cmd" type="text" autocomplete="off" autocapitalize="off" placeholder="or type: pull the left ear up" aria-label="Tell Bramble what to do">
     <button type="submit">Go</button>
   </form>
 </div>
-<p id="heard" aria-live="polite">Say or type things like “pull the left ear up”, “pinch both cheeks a lot”, “clay face on”, “snap back”.</p>
+<p id="heard" class="play-only" aria-live="polite">Say or type things like “pull the left ear up”, “pinch both cheeks a lot”, “clay face on”, “snap back”.</p>
 
 </main>
 <script>
@@ -87,7 +118,7 @@ const ax = new Float32Array(N), ay = new Float32Array(N);
 const kk = new Float32Array(N), gw = new Float32Array(N);     // stiffness, grab weight
 const ox = new Float32Array(N), oy = new Float32Array(N);     // Clay-Face: where each node has been left
 const layers = [];                                            // one entry per clay pull, newest last
-let clay = false, unwinding = false, unwindT = 0, lastWhat = 'other';
+let clay = false, unwinding = false, unwindT = 0, lastWhat = 'other', math = false;
 const HEAD = {x: 300, y: 385, rx: 185, ry: 190};
 
 for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
@@ -120,7 +151,8 @@ function pullTo(ddx, ddy) {            // rubbery limit: the further you pull, t
 function endGrab(noBake) {
   if (grab.on) {
     const len = Math.hypot(grab.dx, grab.dy);
-    if (clay && !noBake) { if (len > 6) bake(len / MAXPULL); }
+    if (math) { if (!noBake) { mathRelease(len); if (len > 10) boing(len / MAXPULL * 0.45); } }
+    else if (clay && !noBake) { if (len > 6) bake(len / MAXPULL); }
     else if (len > 10 && !noBake) boing(len / MAXPULL);
   }
   grab.on = false;
@@ -176,7 +208,7 @@ function unwindStep(dt) {
   unwindT -= dt;
   if (unwindT > 0) return;
   if (layers.length) { popLayer(); unwindT = 0.55; }
-  else { unwinding = false; damp = DAMP; quip.textContent = clay ? 'Good as new. Go again.' : 'Good as new.'; }
+  else { unwinding = false; damp = math ? 11 : DAMP; if (!math) quip.textContent = clay ? 'Good as new. Go again.' : 'Good as new.'; }
 }
 function restPoint(x, y) {                // which bit of him is under the finger, once he is bent out of shape
   let gx = x, gy = y;
@@ -294,6 +326,7 @@ function audio() {                       // must first be called from a tap or c
   } catch (_) { AC = null; }
   return AC;
 }
+function applyGain() { if (master) master.gain.setTargetAtTime(soundOn ? (math ? 0.4 : 0.9) : 0, AC.currentTime, 0.02); }
 function shape(g, t, peak, attack, decay) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
@@ -430,6 +463,7 @@ function draw() {
     ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, 6.3);
     ctx.setLineDash([10, 9]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke(); ctx.setLineDash([]);
   }
+  if (math) drawMath();
   if (showMesh) drawMesh();
 }
 
@@ -505,8 +539,9 @@ function say(x, y) {
   else if (near(166, 442, 62) || near(434, 442, 62)) { t = 'Squish.'; what = 'cheek'; }
   else if (y > 470 && y < 560 && Math.abs(x - 300) < 90) { t = 'Wider? Really?'; what = 'mouth'; }
   else if (y > 575) t = 'That’s his good sweater.';
-  quip.textContent = t; lastWhat = what;
-  audio(); GRAB_SOUND[what]();
+  lastWhat = what; audio();
+  if (math) { GRAB_SOUND.other(); return; }                 // calm: no captions, one soft pop
+  quip.textContent = t; GRAB_SOUND[what]();
 }
 let sx = 0, sy = 0, pid = null, moved = 0, onNose = false;
 cv.addEventListener('pointerdown', e => {
@@ -557,7 +592,7 @@ document.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('c
 }));
 const clayBtn = document.getElementById('clayBtn');
 clayBtn.addEventListener('click', () => {
-  if (unwinding) return;
+  if (unwinding || math) return;
   clay = !clay; audio();
   clayBtn.setAttribute('aria-pressed', clay);
   if (clay) quip.textContent = 'Clay-Face: he stays stretched. Tap his nose to snap back.';
@@ -571,7 +606,7 @@ soundBtn.addEventListener('click', () => {
   soundBtn.setAttribute('aria-pressed', soundOn);
   soundBtn.textContent = soundOn ? 'Sound on' : 'Sound off';
   if (soundOn) { audio(); GRAB_SOUND.other(); }
-  if (master) master.gain.setTargetAtTime(soundOn ? 0.9 : 0, AC.currentTime, 0.02);
+  applyGain(); try { if (!soundOn && window.speechSynthesis) speechSynthesis.cancel(); } catch (_) {}
 });
 meshBtn.addEventListener('click', () => {
   showMesh = !showMesh;
@@ -717,6 +752,144 @@ try {
     d.onState(({state}) => setMic(state === 'listening', state === 'listening' ? 'Listening. Say “pull the nose down”.' : ''));
   }).catch(() => {});
 } catch (_) {}
+
+/* ---------- Math mode: calm, one step at a time, no wrong answers ---------- */
+const MF = {                              // features used in lessons: where, name, and the stretch track for whole/half
+  nose:   {x: 300, y: 408, name: 'nose',  r: 80, dir: [0, 1],  L: 150, off: [105, 0]},
+  earL:   {x: 50,  y: 300, ring: [88, 318],  name: 'ear',   r: 100, dir: [0, -1], L: 140, off: [88, 0]},
+  earR:   {x: 550, y: 300, ring: [512, 318], name: 'ear',   r: 100, dir: [0, -1], L: 140, off: [-88, 0]},
+  cheekL: {x: 166, y: 442, name: 'cheek', r: 80},
+  cheekR: {x: 434, y: 442, name: 'cheek', r: 80}
+};
+const M = {round: null, stars: 0, turn: 0, popT: -9, popN: 0, celeT: -9, lastTarget: 0, lastF: '', lastGoal: ''};
+const $ = id => document.getElementById(id);
+const mathBtn = $('mathBtn'), mPrompt = $('mPrompt'), mDots = $('mDots'), mStars = $('mStars'), mNext = $('mNext');
+function speak(t) {
+  try {
+    if (!soundOn || !$('mSpeak').checked || !window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.rate = 0.85; u.lang = 'en-US'; speechSynthesis.speak(u);
+  } catch (_) {}
+}
+function pick(list, not) { let v; do v = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && v === not); return v; }
+function setPrompt(before, big, after) {
+  mPrompt.textContent = before;
+  const b = document.createElement('b'); b.textContent = big; mPrompt.appendChild(b);
+  mPrompt.appendChild(document.createTextNode(after));
+}
+function showStars() { const n = M.stars % 5 || (M.stars ? 5 : 0); mStars.textContent = '★'.repeat(n) + '☆'.repeat(5 - n); mStars.setAttribute('aria-label', M.stars + ' stars'); }
+function newRound() {
+  const skill = $('mSkill').value, kind = skill === 'both' ? (M.turn++ % 2 ? 'half' : 'count') : skill;
+  mNext.hidden = true; mDots.textContent = ''; quip.textContent = '';
+  if (kind === 'count') {
+    const max = +$('mMax').value, nums = []; for (let i = 1; i <= max; i++) nums.push(i);
+    const target = pick(nums, M.lastTarget), f = pick(['nose', 'earL', 'earR', 'cheekL', 'cheekR'], M.lastF);
+    M.lastTarget = target; M.lastF = f;
+    M.round = {kind, f, target, count: 0, done: false};
+    setPrompt('Pull the ' + MF[f].name + ' ', String(target), target === 1 ? ' time' : ' times');
+    for (let i = 1; i <= target; i++) { const d = document.createElement('span'); d.textContent = i; mDots.appendChild(d); }
+    speak('Pull the ' + MF[f].name + ' ' + target + (target === 1 ? ' time' : ' times'));
+  } else {
+    const f = pick(['nose', 'earL', 'earR'], M.lastF), goal = pick(['half', 'whole'], M.lastGoal);
+    M.lastF = f; M.lastGoal = goal;
+    M.round = {kind, f, goal, done: false};
+    setPrompt('Pull the ' + MF[f].name + ' to the ', goal === 'half' ? '½' : '1', goal === 'half' ? ' half star' : ' whole star');
+    speak('Pull the ' + MF[f].name + ' to the ' + goal + ' star');
+  }
+  showStars();
+}
+function stretchOf(F) { const q = wp(F.x, F.y); return ((q[0] - F.x) * F.dir[0] + (q[1] - F.y) * F.dir[1]) / F.L; }
+function win(msg) {
+  const R = M.round; R.done = true; M.stars++; M.celeT = clock;
+  quip.textContent = msg; speak(msg); showStars(); mNext.hidden = false;
+  [523, 659, 784].forEach((f, i) => tone({type: 'sine', f0: f, f1: f, dur: 0.28, peak: 0.22, at: 0.12 * i}));   // a soft three-note chime
+}
+function mathRelease(len) {               // called as a pull is let go
+  const R = M.round; if (!R || R.done) return;
+  if (R.kind === 'count') {
+    if (len < 22) return;                 // a tiny twitch is not a pull
+    R.count++; M.popT = clock; M.popN = R.count;
+    const dot = mDots.children[R.count - 1]; if (dot) dot.classList.add('on');
+    if (R.count >= R.target) win(R.target + '! You did it!');
+    else { quip.textContent = String(R.count); speak(String(R.count)); }
+  } else {
+    const F = MF[R.f];
+    if (Math.hypot(grab.x - F.x, grab.y - F.y) > F.r) { if (len > 22) { quip.textContent = 'Find the ring.'; speak('Find the ring'); } return; }
+    const fr = stretchOf(F), lo = R.goal === 'half' ? 0.3 : 0.78, hi = R.goal === 'half' ? 0.72 : 9;
+    if (fr >= lo && fr <= hi) win(R.goal === 'half' ? 'Half! You did it!' : 'Whole! You did it!');
+    else { const m = fr < lo ? 'A little more.' : 'A little less.'; quip.textContent = m; speak(m); }
+  }
+}
+function star(x, y, r, fillStyle, strokeStyle) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = fillStyle; ctx.fill();
+  if (strokeStyle) { ctx.lineWidth = 3; ctx.strokeStyle = strokeStyle; ctx.stroke(); }
+}
+function drawMath() {
+  const R = M.round; if (!R) return;
+  const F = MF[R.f];
+  if (!R.done) {                          // a ring shows which part the prompt is about
+    const c = F.ring ? wp(F.ring[0], F.ring[1]) : wp(F.x, F.y), r = 58 + 5 * Math.sin(clock * 4);
+    ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, 6.3);
+    ctx.setLineDash([12, 9]); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (R.kind === 'half') {                // the stretch track: empty, then filling, with a half star and a whole star
+    const x0 = F.x + F.off[0], y0 = F.y + F.off[1], x1 = x0 + F.dir[0] * F.L, y1 = y0 + F.dir[1] * F.L;
+    const cur = Math.max(0, Math.min(1.08, stretchOf(F)));
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(42,36,24,.75)'; ctx.stroke();
+    ctx.lineWidth = 15; ctx.strokeStyle = '#fff8e8'; ctx.stroke();
+    if (cur > 0.01) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + (x1 - x0) * cur, y0 + (y1 - y0) * cur); ctx.lineWidth = 15; ctx.strokeStyle = '#e0752a'; ctx.stroke(); }
+    const pulse = 1 + 0.14 * Math.sin(clock * 5), side = F.off[0] >= 0 ? 1 : -1;
+    const marks = [['half', 0.5, '½'], ['whole', 1, '1']];
+    ctx.font = '700 30px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = side > 0 ? 'left' : 'right';
+    for (const [name, at, label] of marks) {
+      const mx = x0 + (x1 - x0) * at, my = y0 + (y1 - y0) * at, goal = name === R.goal;
+      star(mx, my, goal ? 24 * pulse : 15, goal ? '#ffd23f' : '#d9cdb4', 'rgba(42,36,24,.85)');
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,248,232,.9)'; ctx.strokeText(label, mx + side * 32, my);
+      ctx.fillStyle = '#2a2418'; ctx.fillText(label, mx + side * 32, my);
+    }
+  }
+  const pt = clock - M.popT;              // the number just counted, big, for a moment
+  if (R.kind === 'count' && pt < 1.6) {
+    const sc = 1 + 0.5 * Math.max(0, 1 - pt / 0.25);
+    ctx.save(); ctx.globalAlpha = Math.min(1, (1.6 - pt) / 0.4); ctx.translate(88, 110); ctx.scale(sc, sc);
+    ctx.font = '600 120px Fraunces, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 10; ctx.strokeStyle = '#fff8e8'; ctx.strokeText(M.popN, 0, 0); ctx.fillStyle = '#b5541f'; ctx.fillText(M.popN, 0, 0);
+    ctx.restore();
+  }
+  const ct = clock - M.celeT;             // a few stars float up to celebrate
+  if (ct < 1.6) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, (1.6 - ct) / 0.5);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * 6.283 + 0.3, d = 90 + 170 * (1 - Math.pow(1 - ct / 1.6, 2));
+      star(300 + Math.cos(a) * d, 350 + Math.sin(a) * d - 40 * ct, 16, '#ffd23f', 'rgba(42,36,24,.8)');
+    }
+    ctx.restore();
+  }
+}
+mNext.addEventListener('click', () => { audio(); newRound(); });
+$('mSkill').addEventListener('change', () => { if (math) newRound(); });
+$('mMax').addEventListener('change', () => { if (math) newRound(); });
+mathBtn.addEventListener('click', () => {
+  if (unwinding || pid !== null) return;
+  audio();
+  if (!math) {
+    if (listening) micBtn.click();
+    if (clay) { clay = false; clayBtn.setAttribute('aria-pressed', false); if (layers.length) startUnwind(); }
+    cmdQ.length = 0; script = null; endGrab(true);
+    math = true; damp = 11;               // a slower, softer bounce
+  } else {
+    math = false; damp = DAMP; M.round = null; quip.textContent = 'Back to playing.';
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (_) {}
+  }
+  mathBtn.setAttribute('aria-pressed', math); mathBtn.textContent = math ? 'Leave Math mode' : 'Math mode';
+  document.body.classList.toggle('math', math); $('mathPanel').hidden = !math;
+  applyGain();
+  if (math) newRound();
+  resize();
+});
 
 /* ---------- sizing and theme ---------- */
 function resize() {

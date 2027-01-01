@@ -619,7 +619,7 @@ function draw() {
   const sc = cv.width / W;
   ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const s = Math.max(surprise, look.mood === 'surprised' ? 0.85 : 0);
+  const s = Math.max(surprise, look.mood === 'surprised' ? 0.85 : 0, talking ? 0.22 + 0.2 * Math.sin(clock * 17) : 0);   // his mouth moves while he talks
   PT = null;
 
   // ground shadow
@@ -1137,8 +1137,51 @@ function queueStep(dt) {                  // one thing at a time, in the order i
   if (cmdGap <= 0) { runAction(cmdQ.shift()); cmdGap = 0.3; }
 }
 const heard = document.getElementById('heard'), micBtn = document.getElementById('micBtn'), cmd = document.getElementById('cmd');
+/* ---------- saying hello: the first time voice is turned on, Bramble asks your name and greets you ---------- */
+let talking = false, introduced = false, awaitName = false, awaitTimer = 0, friend = '';   // the name lives only in this page's memory; it is never saved or sent
+function voiceSay(text, then) {           // speak a line (or just show it if the device cannot talk or sound is off)
+  quip.textContent = text;
+  const done = () => { setTimeout(() => { talking = false; if (then) then(); }, 350); };
+  try {
+    if (!soundOn || !window.speechSynthesis) throw 0;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.pitch = 1.25; u.lang = 'en-US';
+    let finished = false; const fin = () => { if (!finished) { finished = true; done(); } };
+    u.onend = fin; u.onerror = fin; setTimeout(fin, 2500 + text.length * 90);          // never get stuck "talking"
+    talking = true; speechSynthesis.speak(u);
+  } catch (_) { talking = true; setTimeout(done, 900); }
+}
+function introduce() {
+  if (introduced || math) return; introduced = true;
+  voiceSay('Hi, I’m Bramble. What’s your name?', () => {
+    awaitName = true; heard.textContent = 'Listening for your name…';
+    clearTimeout(awaitTimer); awaitTimer = setTimeout(() => { if (awaitName) { awaitName = false; heard.textContent = 'Tell me what to do, like “add a hat”.'; } }, 15000);
+  });
+}
+const NOT_NAMES = /^(what|why|who|how|i|the|a|an|no|yes|yeah|um|uh|nothing|none|okay|ok|stop|hello|hi|hey|please|you|it|that)$/;
+const RUDE = /\b(fuck|shit|bitch|ass|damn|crap|poop|butt|stupid|idiot|dumb)/;
+function nameFrom(t) {
+  let w = t.toLowerCase().replace(/[^a-z' -]/g, ' ').trim()
+    .replace(/^(?:(?:hi|hello|hey|bramble)\b[ ,]*)+/, '')
+    .replace(/^(?:my name is|my name's|the name is|name is|i am called|i am|i'm|im|it is|it's|its|this is|call me|they call me|you can call me)\s+/, '')
+    .split(/\s+/).filter(Boolean);
+  if (!w.length || NOT_NAMES.test(w[0]) || RUDE.test(w.join(' '))) return '';
+  w = w.length <= 2 ? w : w.slice(0, 1);
+  if (w.join(' ').length > 24) return '';
+  return w.map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' ');
+}
 function runText(t) {
-  t = String(t || '').trim(); if (!t) return;
+  t = String(t || '').trim(); if (!t || talking) return;
+  if (awaitName) {
+    awaitName = false; clearTimeout(awaitTimer);
+    const bossy = /\b(pull|stretch|tug|pinch|honk|flick|add|remove|make|give|put|turn|rotate|move|show|hide|clay|snap|reset|undo|wink|blink|wiggle|take|bring)\b/i.test(t);
+    if (!bossy || !parse(t).length) {     // only a clear instruction counts as a command here, so a name like Rose or Star is still a name
+      friend = nameFrom(t);
+      heard.textContent = 'Heard: “' + t + '”';
+      voiceSay(friend ? 'Hi ' + friend + ', it’s nice to meet you!' : 'It’s nice to meet you!', () => { heard.textContent = 'Tell me what to do, like “add a hat”.'; });
+      return;
+    }
+  }
   const acts = parse(t);
   heard.textContent = 'Heard: “' + t + '”' + (acts.length ? '' : ' — I didn’t catch what to do. Try “pull the left ear up” or “snap back”.');
   cmdQ.push(...acts); if (acts.length) track('command');
@@ -1150,7 +1193,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const NO_VOICE = 'Voice isn’t available in this view. Type a command instead, or open the page in Chrome or Safari and allow the microphone.';
 function setMic(on, msg) {
   listening = on; micBtn.setAttribute('aria-pressed', on);
-  micBtn.textContent = on ? 'Listening…' : 'Voice'; if (on) track('voice', true);
+  micBtn.textContent = on ? 'Listening…' : 'Voice'; if (on) { track('voice', true); introduce(); }
   if (msg) heard.textContent = msg;
 }
 function startSR() {
@@ -1158,6 +1201,7 @@ function startSR() {
   rec.onresult = e => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i], t = r[0].transcript.trim();
+      if (talking) continue;                      // don't listen to his own voice
       if (r.isFinal) runText(t); else heard.textContent = 'Hearing: ' + t;
     }
   };
@@ -1179,7 +1223,7 @@ try {
   if (window.claude && window.claude.use) window.claude.use('dictation').then(d => {
     if (!d) return;
     dict = d;
-    d.onPartial(({text}) => { heard.textContent = 'Hearing: ' + text; });
+    d.onPartial(({text}) => { if (!talking) heard.textContent = 'Hearing: ' + text; });
     d.onFinal(({text}) => runText(text));
     d.onState(({state}) => setMic(state === 'listening', state === 'listening' ? 'Listening. Say “pull the nose down”.' : ''));
   }).catch(() => {});

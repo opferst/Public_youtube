@@ -169,6 +169,7 @@ function setWeights(px, py, sigma) {
   }
 }
 function beginGrab(px, py) {
+  newVoice();
   grab.on = true; grab.x = px; grab.y = py; grab.dx = 0; grab.dy = 0;
   setWeights(px, py, SIGMA);
 }
@@ -211,7 +212,7 @@ function step(dt) {
 
 /* ---------- Clay-Face: pulls stay put, then undo in reverse ---------- */
 function bake(amt) {                      // freeze the current stretch as a new layer
-  const L = {x: new Float32Array(N), y: new Float32Array(N), amt, what: lastWhat, text: quip.textContent};
+  const L = {x: new Float32Array(N), y: new Float32Array(N), amt, what: lastWhat, text: quip.textContent, voice: V};
   for (let n = 0; n < N; n++) {
     L.x[n] = dx[n] - ox[n]; L.y[n] = dy[n] - oy[n];
     ox[n] = dx[n]; oy[n] = dy[n]; vx[n] = vy[n] = 0;
@@ -226,7 +227,7 @@ function startUnwind() {
 function popLayer() {                     // let go of the newest pull; the springs do the rest
   const L = layers.pop();
   for (let n = 0; n < N; n++) { ox[n] -= L.x[n]; oy[n] -= L.y[n]; }
-  quip.textContent = L.text;
+  quip.textContent = L.text; V = L.voice;
   // the pull's sounds, backwards: the creak slides down, then the feature's own sound in reverse
   tone({type: 'sawtooth', f0: 90 + 380 * L.amt, f1: 60, dur: 0.2, peak: 0.09 + 0.12 * L.amt, lp: 500 + 2400 * L.amt});
   boing(Math.max(0.25, L.amt));
@@ -371,6 +372,13 @@ applyLook();
 
 /* ---------- sound: everything is synthesised, nothing is played from a file ---------- */
 let AC = null, master = null, creak = null, soundOn = true, lastLen = 0, noiseBuf = null;
+// Every grab gets its own "voice": a random pitch, brightness, waveform and wobble, so no two pulls sound alike.
+let V = {pitch: 1, fmul: 1, q: 6, det: 19, vib: 12, wave: 'sawtooth'};
+function newVoice() {
+  const r = Math.random, span = math ? 0.3 : 1;                       // Math mode stays gentler
+  V = {pitch: Math.pow(2, (r() * 1.5 - 0.7) * span), fmul: 0.7 + r() * 0.8, q: 3 + r() * 8, det: 5 + r() * 35,
+       vib: 7 + r() * 11, wave: ['sawtooth', 'sawtooth', 'square', 'triangle'][Math.floor(r() * 4)]};
+}
 function audio() {                       // must first be called from a tap or click
   if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => {}); return AC; }
   const C = window.AudioContext || window.webkitAudioContext;
@@ -399,8 +407,9 @@ function tone(o) {                       // {type, f0, f1, dur, peak, vib:{rate,
   if (!AC || !soundOn) return;
   const t = AC.currentTime + (o.at || 0), osc = AC.createOscillator(), g = AC.createGain();
   osc.type = o.type || 'sine';
-  osc.frequency.setValueAtTime(o.f0, t);
-  osc.frequency.exponentialRampToValueAtTime(o.f1, t + o.dur);
+  const pm = o.fixed ? 1 : V.pitch * (0.96 + Math.random() * 0.08);   // the voice's pitch, plus a hair of drift per note
+  osc.frequency.setValueAtTime(o.f0 * pm, t);
+  osc.frequency.exponentialRampToValueAtTime(o.f1 * pm, t + o.dur);
   shape(g, t, o.peak, 0.012, o.dur);
   let tail = osc;
   if (o.lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; osc.connect(f); tail = f; }
@@ -416,8 +425,8 @@ function tone(o) {                       // {type, f0, f1, dur, peak, vib:{rate,
 function boing(amt) {                    // louder, higher and longer the further he was stretched
   amt = Math.min(1, amt);
   const dur = 0.3 + 0.6 * amt;
-  tone({type: 'sine', f0: 170 + 300 * amt, f1: 75, dur, peak: 0.08 + 0.3 * amt, vib: {rate: 12, depth: 20 + 90 * amt}});
-  tone({type: 'triangle', f0: 340 + 600 * amt, f1: 150, dur: dur * 0.7, peak: 0.03 + 0.1 * amt, vib: {rate: 12, depth: 40 + 120 * amt}});
+  tone({type: 'sine', f0: 170 + 300 * amt, f1: 75, dur, peak: 0.08 + 0.3 * amt, vib: {rate: V.vib, depth: 20 + 90 * amt}});
+  tone({type: 'triangle', f0: 340 + 600 * amt, f1: 150, dur: dur * 0.7, peak: 0.03 + 0.1 * amt, vib: {rate: V.vib, depth: 40 + 120 * amt}});
 }
 function squish(rev, at) {
   if (!AC || !soundOn) return;
@@ -442,10 +451,12 @@ function creakUpdate(dt) {               // pitch follows how far he is stretche
   const len = grab.on ? Math.hypot(grab.dx, grab.dy) : 0, rate = Math.abs(len - lastLen) / Math.max(dt, 0.004);
   lastLen = len;
   const t = AC.currentTime, s = len / MAXPULL;
-  creak.o1.frequency.setTargetAtTime(70 + 340 * s, t, 0.03);
-  creak.o2.frequency.setTargetAtTime(70 + 340 * s, t, 0.03);
-  creak.f.frequency.setTargetAtTime(450 + 2400 * s, t, 0.03);
-  creak.g.gain.setTargetAtTime(grab.on && soundOn ? Math.min(0.2, rate / 3000) : 0, t, 0.05);
+  if (creak.o1.type !== V.wave) creak.o1.type = creak.o2.type = V.wave;
+  creak.o2.detune.setTargetAtTime(V.det, t, 0.02); creak.f.Q.setTargetAtTime(V.q, t, 0.02);
+  creak.o1.frequency.setTargetAtTime((70 + 340 * s) * V.pitch, t, 0.03);
+  creak.o2.frequency.setTargetAtTime((70 + 340 * s) * V.pitch, t, 0.03);
+  creak.f.frequency.setTargetAtTime((450 + 2400 * s) * V.fmul * Math.sqrt(V.pitch), t, 0.03);
+  creak.g.gain.setTargetAtTime(grab.on && soundOn ? Math.min(0.2, rate / 3000) * (V.wave === 'triangle' ? 2 : 1) : 0, t, 0.05);
 }
 
 /* ---------- state ---------- */
@@ -908,7 +919,7 @@ function stretchOf(F) { const q = wp(F.x, F.y); return ((q[0] - F.x) * F.dir[0] 
 function win(msg) {
   const R = M.round; R.done = true; M.stars++; M.celeT = clock; track('round');
   quip.textContent = msg; speak(msg); showStars(); mNext.hidden = false;
-  [523, 659, 784].forEach((f, i) => tone({type: 'sine', f0: f, f1: f, dur: 0.28, peak: 0.22, at: 0.12 * i}));   // a soft three-note chime
+  [523, 659, 784].forEach((f, i) => tone({type: 'sine', f0: f, f1: f, dur: 0.28, peak: 0.22, at: 0.12 * i, fixed: true}));   // a soft three-note chime
 }
 function mathRelease(len) {               // called as a pull is let go
   const R = M.round; if (!R || R.done) return;

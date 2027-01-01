@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bramble, the pullable face</title>
-<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. A face-stretch toy drawn live on a canvas.">
+<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. A face-stretch toy drawn live on a canvas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap" rel="stylesheet">
 <style>
@@ -52,6 +52,22 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
   <button id="meshBtn" aria-pressed="false">Show the springs</button>
   <button id="soundBtn" aria-pressed="true">Sound on</button>
 </div>
+
+<style>
+.voice{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px;width:100%}
+#cmdForm{display:flex;gap:6px;flex:1 1 240px;max-width:380px}
+#cmd{flex:1;min-width:0;min-height:44px;padding:0 14px;font:16px/1 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px}
+#cmd:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#heard{margin:10px 0 0;font-size:14px;color:var(--soft);min-height:2.9em}
+</style>
+<div class="voice">
+  <button id="micBtn" aria-pressed="false">Voice control</button>
+  <form id="cmdForm">
+    <input id="cmd" type="text" autocomplete="off" autocapitalize="off" placeholder="or type: pull the left ear up" aria-label="Tell Bramble what to do">
+    <button type="submit">Go</button>
+  </form>
+</div>
+<p id="heard" aria-live="polite">Say or type things like “pull the left ear up”, “pinch both cheeks a lot”, “clay face on”, “snap back”.</p>
 
 </main>
 <script>
@@ -449,6 +465,7 @@ function frame(now) {
   }
 
   unwindStep(dt);
+  queueStep(dt);
   creakUpdate(dt);
   const sub = 3;
   for (let i = 0; i < sub; i++) step(dt / sub);
@@ -561,6 +578,145 @@ meshBtn.addEventListener('click', () => {
   meshBtn.setAttribute('aria-pressed', showMesh);
   meshBtn.textContent = showMesh ? 'Hide the springs' : 'Show the springs';
 });
+
+/* ---------- voice and typed commands ---------- */
+const FEAT = {
+  nose:   {x: 300, y: 408, d: [0.2, 1],    len: 190},
+  cheekL: {x: 166, y: 442, d: [-1, 0.15],  len: 150}, cheekR: {x: 434, y: 442, d: [1, 0.15],  len: 150},
+  earL:   {x: 50,  y: 300, d: [-0.15, -1], len: 190}, earR:   {x: 550, y: 300, d: [0.15, -1], len: 190},
+  eyeL:   {x: 228, y: 335, d: [0, -1],     len: 90},  eyeR:   {x: 372, y: 335, d: [0, -1],    len: 90},
+  sprout: {x: 312, y: 90,  d: [1, 0.3],    len: 150},
+  mouth:  {x: 300, y: 505, d: [0, 1],      len: 110},
+  chin:   {x: 300, y: 562, d: [0, 1],      len: 100},
+  brow:   {x: 300, y: 255, d: [0, -1],     len: 110}
+};
+const ALL = ['nose', 'cheekL', 'cheekR', 'earL', 'earR', 'sprout', 'mouth'];
+const cmdQ = []; let cmdGap = 0;
+
+function parse(text) {                    // plain words in, a list of actions out
+  const acts = []; let lastPulls = [];
+  const clauses = text.toLowerCase().replace(/[^a-z0-9' ,.;]/g, ' ').split(/\s*(?:,|\.|;|\band then\b|\bthen\b|\band\b|\bplus\b)\s*/);
+  for (let c of clauses) {
+    c = ' ' + c.trim() + ' ';
+    if (c.trim() === '') continue;
+    const feats = [], dirs = [];
+    const sided = (word, L, R) => {
+      const m = c.match(new RegExp('\\b(left|right|both)?\\s*' + word + '(s)?\\b'));
+      if (!m) return;
+      if (m[1] === 'left') feats.push(L); else if (m[1] === 'right') feats.push(R);
+      else if (m[1] === 'both' || m[2]) feats.push(L, R);
+      else feats.push(Math.random() < 0.5 ? L : R);
+      c = c.replace(m[0], ' ');                                  // so "left" here is not read as a direction
+    };
+    if (/\b(eyebrows?|brows?|forehead|head)\b/.test(c)) { feats.push('brow'); c = c.replace(/\beyebrows?\b/g, ' '); }
+    sided('cheek', 'cheekL', 'cheekR'); sided('ear', 'earL', 'earR'); sided('eye', 'eyeL', 'eyeR');
+    if (/\b(nose|nostrils?|honk|snout)\b/.test(c)) feats.push('nose');
+    if (/\b(sprout|leaf|leaves|plant|stem|hair|antenna|stalk)\b/.test(c)) feats.push('sprout');
+    if (/\b(mouth|lips?|smile|grin|tooth|teeth)\b/.test(c)) feats.push('mouth');
+    if (/\b(chin|jaw)\b/.test(c)) feats.push('chin');
+    if (/\b(everything|whole face|entire face|all of it|all over)\b/.test(c)) feats.push(...ALL);
+
+    if (/\b(up|upward|upwards|higher|north)\b/.test(c)) dirs.push([0, -1]);
+    if (/\b(down|downward|downwards|lower|south)\b/.test(c)) dirs.push([0, 1]);
+    if (/\bleft\b/.test(c)) dirs.push([-1, 0]);
+    if (/\bright\b/.test(c)) dirs.push([1, 0]);
+    if (/\b(out|outward|outwards|apart|wide|wider|sideways)\b/.test(c)) dirs.push('out');
+    if (/\b(inward|inwards|together)\b/.test(c)) dirs.push('in');
+    let amt = 1;
+    if (/\b(little|slightly|bit|gently|gentle|small|tiny|softly)\b/.test(c)) amt = 0.5;
+    if (/\b(lot|really|hard|far|way|super|big|huge|max|maximum|extremely|very|long)\b/.test(c)) amt = 1.5;
+
+    if (feats.length) {
+      lastPulls = feats.map(f => ({type: 'pull', f, dirs: dirs.slice(), amt}));
+      acts.push(...lastPulls);
+    } else if (/\b(snap|reset|release|let go|undo|normal|restore|unstretch|put it back|put him back)\b/.test(c)) { acts.push({type: 'snap'}); lastPulls = []; }
+    else if (/\bclay\b/.test(c)) { acts.push({type: 'clay', on: !/\b(off|stop|disable|exit|no|end|leave)\b/.test(c)}); lastPulls = []; }
+    else if (/\b(springs?|mesh|grid|wireframe)\b/.test(c)) acts.push({type: 'mesh', on: !/\b(hide|off|remove|no)\b/.test(c)});
+    else if (/\b(mute|quiet|silence|silent)\b|sound off/.test(c)) acts.push({type: 'sound', on: false});
+    else if (/\b(unmute)\b|sound on/.test(c)) acts.push({type: 'sound', on: true});
+    else if (/\b(wiggle|shake|jiggle|wobble|bounce|boing)\b/.test(c)) acts.push({type: 'wiggle'});
+    else if (dirs.length && lastPulls.length) lastPulls.forEach(a => { a.dirs.push(...dirs); if (amt !== 1) a.amt = amt; });   // "…up" + "and left"
+  }
+  return acts;
+}
+
+function runAction(a) {
+  if (a.type === 'pull') {
+    const F = FEAT[a.f]; let vx2 = 0, vy2 = 0;
+    for (const d of a.dirs) {
+      if (d === 'out' || d === 'in') {
+        let ox2 = F.x - 300, oy2 = F.y - 385; if (Math.abs(ox2) < 30) { ox2 = 0; oy2 = oy2 < -60 ? -1 : 1; }
+        const l = Math.hypot(ox2, oy2) || 1, sgn = d === 'out' ? 1 : -1; vx2 += sgn * ox2 / l; vy2 += sgn * oy2 / l;
+      } else { vx2 += d[0]; vy2 += d[1]; }
+    }
+    if (Math.hypot(vx2, vy2) < 0.1) { vx2 = F.d[0] * (a.f === 'sprout' && Math.random() < 0.5 ? -1 : 1); vy2 = F.d[1]; }
+    const l = Math.hypot(vx2, vy2), len = F.len * a.amt;
+    beginGrab(F.x, F.y); say(F.x, F.y);
+    script = {t: 0, dur: 0.42, hold: 0.16, tx: vx2 / l * len, ty: vy2 / l * len};
+  } else if (a.type === 'snap') {
+    if (layers.length) startUnwind(); else quip.textContent = 'Nothing to snap back.';
+  } else if (a.type === 'clay') { if (clay !== a.on) clayBtn.click(); }
+  else if (a.type === 'mesh') { if (showMesh !== a.on) meshBtn.click(); }
+  else if (a.type === 'sound') { if (soundOn !== a.on) soundBtn.click(); }
+  else if (a.type === 'wiggle') {
+    const ph = Math.random() * 6.3;
+    for (let n = 0; n < N; n++) { vx[n] += Math.sin(ry[n] * 0.03 + ph) * 700; vy[n] += Math.cos(rx[n] * 0.03 + ph) * 450; }
+    quip.textContent = 'Wobble wobble.'; audio(); boing(0.6);
+  }
+}
+function queueStep(dt) {                  // one thing at a time, in the order it was asked for
+  if (!cmdQ.length || script || grab.on || unwinding || pid !== null) return;
+  cmdGap -= dt;
+  if (cmdGap <= 0) { runAction(cmdQ.shift()); cmdGap = 0.3; }
+}
+const heard = document.getElementById('heard'), micBtn = document.getElementById('micBtn'), cmd = document.getElementById('cmd');
+function runText(t) {
+  t = String(t || '').trim(); if (!t) return;
+  const acts = parse(t);
+  heard.textContent = 'Heard: “' + t + '”' + (acts.length ? '' : ' — I didn’t catch what to do. Try “pull the left ear up” or “snap back”.');
+  cmdQ.push(...acts);
+}
+document.getElementById('cmdForm').addEventListener('submit', e => { e.preventDefault(); audio(); runText(cmd.value); cmd.value = ''; });
+
+let listening = false, rec = null, dict = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const NO_VOICE = 'Voice isn’t available in this view. Type a command instead, or open the page in Chrome or Safari and allow the microphone.';
+function setMic(on, msg) {
+  listening = on; micBtn.setAttribute('aria-pressed', on);
+  micBtn.textContent = on ? 'Listening… tap to stop' : 'Voice control';
+  if (msg) heard.textContent = msg;
+}
+function startSR() {
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = 'en-US';
+  rec.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], t = r[0].transcript.trim();
+      if (r.isFinal) runText(t); else heard.textContent = 'Hearing: ' + t;
+    }
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') setMic(false, NO_VOICE); };
+  rec.onend = () => { if (listening) { try { rec.start(); } catch (_) { setMic(false); } } };   // phones stop after a pause; keep going
+  try { rec.start(); setMic(true, 'Listening. Say “pull the nose down”.'); } catch (_) { setMic(false, NO_VOICE); }
+}
+micBtn.addEventListener('click', () => {
+  if (listening) {
+    listening = false;
+    try { if (dict) dict.stop().catch(() => {}); else if (rec) rec.stop(); } catch (_) {}
+    setMic(false, 'Voice off.'); return;
+  }
+  if (dict) { dict.start().catch(() => setMic(false, NO_VOICE)); audio(); return; }
+  audio();
+  if (SR) startSR(); else setMic(false, NO_VOICE);
+});
+try {
+  if (window.claude && window.claude.use) window.claude.use('dictation').then(d => {
+    if (!d) return;
+    dict = d;
+    d.onPartial(({text}) => { heard.textContent = 'Hearing: ' + text; });
+    d.onFinal(({text}) => runText(text));
+    d.onState(({state}) => setMic(state === 'listening', state === 'listening' ? 'Listening. Say “pull the nose down”.' : ''));
+  }).catch(() => {});
+} catch (_) {}
 
 /* ---------- sizing and theme ---------- */
 function resize() {

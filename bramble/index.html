@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bramble, the pullable face</title>
-<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. Spoken or typed commands can also change how he looks: the colour of his face, nose, eyes, sweater or sprout, the shape and size of his nose, bigger or smaller eyes and ears, and moods such as sad, surprised, sleepy or grumpy. A face-stretch toy drawn live on a canvas.">
+<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. Spoken or typed commands can also change how he looks: the colour of his face, nose, eyes, sweater or sprout, the shape and size of his nose, bigger or smaller eyes and ears, and moods such as sad, surprised, sleepy or grumpy. Any part can also be removed, brought back, moved, turned or resized, and about thirty things can be added, such as hats, glasses, leaves, horns, extra eyes, stars and hearts. A face-stretch toy drawn live on a canvas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap" rel="stylesheet">
 <style>
@@ -100,7 +100,7 @@ body.math .play-only{display:none}
     <button type="submit">Go</button>
   </form>
 </div>
-<p id="heard" class="play-only" aria-live="polite">Try “left ear yellow” or “pull the nose down”.</p>
+<p id="heard" class="play-only" aria-live="polite">Try “add a hat”, “remove the left eye” or “pull the nose down”.</p>
 
 </main>
 <script>
@@ -298,7 +298,7 @@ const mirror = p => p.map(q => [W - q[0], q[1]]);
 function trace(p, closed = true) {
   ctx.beginPath();
   for (let i = 0; i < p.length; i++) {
-    const q = wp(p[i][0], p[i][1]);
+    const q = tp(p[i][0], p[i][1]);
     if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
   }
   if (closed) ctx.closePath();
@@ -308,7 +308,7 @@ function line(p, style, width, closed = false) {
   trace(p, closed); ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke();
 }
 function radial(cx, cy, r, stops) {
-  const c = wp(cx, cy), g = ctx.createRadialGradient(c[0], c[1], r * 0.05, c[0], c[1], r);
+  const c = tp(cx, cy), g = ctx.createRadialGradient(c[0], c[1], r * 0.05, c[0], c[1], r);
   for (const [o, col] of stops) g.addColorStop(o, col);
   return g;
 }
@@ -370,6 +370,150 @@ const cheekL = ell(166, 442, 38, 27), cheekR = ell(434, 442, 38, 27);
 const freckles = [[150, 410], [172, 402], [190, 416], [410, 416], [428, 402], [450, 410]];
 const tooth = [[314, 488], [342, 488], [342, 524], [314, 524]];
 const EYES = [[228, 335], [372, 335]];
+/* ---------- the parts kit: every feature is a part that can be hidden, moved, resized or turned, and new parts can be added ---------- */
+const PARTS = {eyeL: [228, 335], eyeR: [372, 335], browL: [228, 270], browR: [372, 270], nose: [300, 408], mouth: [300, 505], tooth: [328, 505],
+  earL: [120, 365], earR: [480, 365], cheekL: [166, 442], cheekR: [434, 442], sprout: [300, 204], freckles: [300, 410]};
+LOOK0.parts = {}; for (const id in PARTS) LOOK0.parts[id] = {hidden: false, dx: 0, dy: 0, s: 1, rot: 0};
+LOOK0.extras = [];
+const cloneLook = o => JSON.parse(JSON.stringify(o));
+Object.assign(look, cloneLook(LOOK0));
+const hist = [];
+function pushHist() { hist.push(JSON.stringify(look)); if (hist.length > 30) hist.shift(); }
+let PT = null;                            // the transform of the part being drawn, applied before the spring warp
+function usePart(id) {
+  const p = look.parts[id]; if (p.hidden) return false;
+  const c = PARTS[id];
+  PT = (p.dx || p.dy || p.s !== 1 || p.rot) ? {cx: c[0], cy: c[1], s: p.s, fx: 1, cos: Math.cos(p.rot), sin: Math.sin(p.rot), dx: p.dx, dy: p.dy} : null;
+  return true;
+}
+function tp(x, y) {
+  if (!PT) return wp(x, y);
+  const X = (x - PT.cx) * PT.s * PT.fx, Y = (y - PT.cy) * PT.s;
+  return wp(PT.cx + X * PT.cos - Y * PT.sin + PT.dx, PT.cy + X * PT.sin + Y * PT.cos + PT.dy);
+}
+const flipX = p => p.map(q => [-q[0], q[1]]);
+const dk = c => darken(c, 0.55);
+function starPts(r) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; p.push([Math.cos(a) * rr, Math.sin(a) * rr]); } return p; }
+function solid(p, c, w = 3) { fill(p, c); line(p, dk(c), w, true); }
+function bowShape(c, k) {
+  solid([[0, 0], [-62 * k, -30 * k], [-62 * k, 30 * k]], c); solid([[0, 0], [62 * k, -30 * k], [62 * k, 30 * k]], c); solid(ell(0, 0, 13 * k, 13 * k, 0, 18), darken(c, 0.15));
+}
+// Things that can be added. Each is drawn around (0,0) and then placed, scaled, turned and stretched with the face.
+// slots: where the 1st, 2nd, 3rd… of that kind go when no place is named ([x, y, tilt]). single: only one at a time. pair: a plural adds two.
+const KIT = {
+  tophat:  {re: /\b(top ?hats?|tall hats?|magician'?s? hats?)\b/, name: 'top hat', single: 1, col: '#3d3d44', slots: [[300, 214]], draw: c => {
+      solid([[-62, -20], [-56, -165], [56, -165], [62, -20]], c); fill([[-61, -52], [61, -52], [62, -22], [-62, -22]], '#d8453b'); solid(ell(0, -16, 112, 18), c); }},
+  crown:   {re: /\b(crowns?|tiaras?)\b/, name: 'crown', single: 1, col: '#e0a92e', slots: [[300, 214]], draw: c => {
+      solid([[-82, 0], [-90, -72], [-46, -30], [0, -92], [46, -30], [90, -72], [82, 0]], c);
+      for (const x of [-46, 0, 46]) fill(ell(x, -14, 8, 8, 0, 14), x ? '#4a90d9' : '#d8453b'); }},
+  hat:     {re: /\b(party hats?|cone hats?|hats?|caps?)\b/, name: 'hat', single: 1, col: '#d8453b', slots: [[300, 218]], draw: c => {
+      solid([[-76, 0], [0, -168], [76, 0]], c); line([[-52, -52], [38, -84]], lighten(c, 0.45), 9); line([[-30, -100], [18, -118]], lighten(c, 0.45), 9);
+      solid(ell(0, -170, 17, 17, 0, 18), '#fffdf4'); line([[-76, 0], [76, 0]], lighten(c, 0.45), 12); }},
+  halo:    {re: /\bhalos?\b/, name: 'halo', single: 1, col: '#f2cf3a', slots: [[300, 168]], draw: c => { line(ell(0, 0, 98, 21), dk(c), 14, true); line(ell(0, 0, 98, 21), c, 9, true); }},
+  eyepatch: {re: /\b(eye ?patch(?:es)?|patch(?:es)?)\b/, name: 'eye patch', single: 1, col: '#2b2b33', slots: [[228, 335]], draw: c => {
+      line([[-112, -62], [255, -28]], c, 7); solid(ell(0, 0, 54, 58), c); }},
+  sunglasses: {re: /\b(sunglasses|shades)\b/, name: 'sunglasses', single: 1, col: '#2b2b33', slots: [[300, 335]], draw: c => {
+      line([[-186, -14], [-128, -6]], c, 7); line([[186, -14], [128, -6]], c, 7); line([[-16, -6], [16, -6]], c, 8);
+      solid(ell(-72, 0, 60, 50), c); solid(ell(72, 0, 60, 50), c); line([[-98, -18], [-74, -30]], 'rgba(255,255,255,.5)', 5); line([[46, -18], [70, -30]], 'rgba(255,255,255,.5)', 5); }},
+  glasses: {re: /\b(glasses|spectacles|specs|goggles)\b/, name: 'glasses', single: 1, col: '#3d3d44', slots: [[300, 335]], draw: c => {
+      line([[-186, -14], [-130, -6]], c, 6); line([[186, -14], [130, -6]], c, 6); line([[-14, -4], [14, -4]], c, 7);
+      for (const x of [-72, 72]) { const l = ell(x, 0, 58, 58); fill(l, 'rgba(255,255,255,.18)'); line(l, c, 8, true); } }},
+  moustache: {re: /\bm(?:o)?ustach(?:e|es|io)\b|\bstache\b/, name: 'moustache', single: 1, col: '#6b4a2b', slots: [[300, 462]], draw: c => {
+      const h = smooth([[0, -10], [40, -24], [88, -10], [114, -32], [102, 8], [60, 18], [20, 10]], true, 6); solid(h, c); solid(flipX(h), c); }},
+  beard:   {re: /\bbeards?\b|\bgoatees?\b/, name: 'beard', single: 1, col: '#ece7da', slots: [[300, 566]], draw: c => {
+      solid(smooth([[-130, -78], [-120, 8], [-72, 78], [0, 108], [72, 78], [120, 8], [130, -78], [72, -20], [0, -2], [-72, -20]], true, 8), c);
+      for (const x of [-50, 0, 50]) line([[x, 30], [x * 0.8, 74]], darken(c, 0.18), 3); }},
+  bowtie:  {re: /\bbow ?ties?\b|\bties?\b/, name: 'bow tie', single: 1, col: '#d8453b', slots: [[300, 614]], draw: c => bowShape(c, 1)},
+  bow:     {re: /\b(bows?|ribbons?)\b/, name: 'bow', col: '#ee7fb0', slots: [[392, 228, 0.35], [208, 228, -0.35], [300, 204, 0]], draw: c => bowShape(c, 0.85)},
+  headphones: {re: /\b(headphones?|earphones?|headsets?)\b/, name: 'headphones', single: 1, col: '#3d3d44', slots: [[300, 385]], draw: c => {
+      const arc = []; for (let i = 0; i <= 24; i++) { const t = Math.PI + i / 24 * Math.PI; arc.push([Math.cos(t) * 200, Math.sin(t) * 208]); }
+      line(arc, dk(c), 18); line(arc, c, 12); solid(ell(-198, 14, 28, 52), c); solid(ell(198, 14, 28, 52), c); }},
+  hair:    {re: /\b(hair|wigs?|mohawks?)\b/, name: 'hair', single: 1, col: '#6b4a2b', slots: [[300, 208]], draw: c => {
+      for (let i = -3; i <= 3; i++) { const st = smooth([[i * 26, 8], [i * 31, -34], [i * 38 + 10, -70]], false, 5); line(st, dk(c), 13); line(st, c, 8); } }},
+  whiskers: {re: /\bwhiskers?\b/, name: 'whiskers', single: 1, col: '#2b2b33', slots: [[300, 428]], draw: c => {
+      for (const sg of [-1, 1]) for (const y of [-24, 4, 32]) line([[sg * 58, y * 0.3], [sg * 152, y]], c, 3.5); }},
+  lashes:  {re: /\b(?:eye)?lash(?:es)?\b/, name: 'eyelashes', plural: 'eyelashes', pair: 1, always2: 1, col: '#2b2b33', slots: [[228, 289], [372, 289]], draw: c => {
+      for (const l of [[[-28, 2], [-40, -20]], [[-10, -4], [-14, -30]], [[10, -4], [14, -30]], [[28, 2], [40, -20]]]) line(l, c, 4.5); }},
+  antenna: {re: /\bantenna(?:e|s)?\b/, name: 'antenna', plural: 'antennae', pair: 1, col: '#3d3d44', slots: [[250, 212, -0.3], [350, 212, 0.3], [300, 204, 0]], draw: c => {
+      line([[0, 4], [0, -92]], c, 6); solid(ell(0, -102, 14, 14, 0, 18), '#d8453b'); }},
+  horn:    {re: /\bhorns?\b/, name: 'horn', pair: 1, col: '#f1e2b4', slots: [[212, 234, -0.4], [388, 234, 0.4], [300, 208, 0]], draw: c => {
+      solid(smooth([[-21, 8], [-13, -40], [2, -88], [15, -40], [21, 8]], true, 6), c); line([[-13, -22], [14, -22]], darken(c, 0.3), 2.5); line([[-8, -50], [10, -50]], darken(c, 0.3), 2.5); }},
+  fang:    {re: /\bfangs?\b|\bvampire teeth\b/, name: 'fang', pair: 1, col: '#fffdf2', slots: [[272, 508], [328, 508]], draw: c => solid([[-11, -8], [11, -8], [0, 28]], c, 2.5)},
+  earring: {re: /\bearrings?\b/, name: 'earring', pair: 1, col: '#e0a92e', slots: [[118, 426], [482, 426]], draw: c => { line(ell(0, 0, 13, 13, 0, 20), dk(c), 9, true); line(ell(0, 0, 13, 13, 0, 20), c, 5, true); }},
+  tear:    {re: /\btears?\b|\bteardrops?\b/, name: 'tear', col: '#4a90d9', slots: [[228, 402], [372, 402], [222, 446], [378, 446]], draw: c => {
+      solid(smooth([[0, -26], [14, 4], [0, 19], [-14, 4]], true, 6), c, 2.5); fill(ell(-4, 4, 3, 5, 0, 10), 'rgba(255,255,255,.7)'); }},
+  spot:    {re: /\b(spots?|polka dots?|dots|pimples?|warts?|moles?)\b/, name: 'spot', many: 7, col: null,
+      slots: [[200, 272], [402, 264], [152, 372], [452, 374], [246, 562], [358, 556], [300, 232], [224, 474], [382, 472]], draw: c => solid(ell(0, 0, 13, 13, 0, 18), c, 2)},
+  flower:  {re: /\b(flowers?|dais(?:y|ies)|roses?)\b/, name: 'flower', col: '#ee7fb0', slots: [[398, 230], [202, 230], [300, 204], [150, 302], [450, 302]], draw: c => {
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; solid(ell(Math.cos(a) * 23, Math.sin(a) * 23, 15, 15, 0, 16), c, 2); } solid(ell(0, 0, 13, 13, 0, 18), '#f2cf3a', 2); }},
+  leaf:    {re: /\blea(?:f|ves)\b/, name: 'leaf', plural: 'leaves', col: '#86c953',
+      slots: [[262, 216, -0.45], [338, 216, 0.45], [214, 240, -0.8], [386, 240, 0.8], [172, 276, -1.1], [428, 276, 1.1], [300, 206, 0]], draw: c => {
+      line([[0, 6], [0, -14]], darken(c, 0.45), 6); const l = ell(0, -46, 15, 33); solid(l, c, 2.5); line([[0, -14], [0, -76]], darken(c, 0.4), 2); }},
+  star:    {re: /\bstars?\b/, name: 'star', col: '#f2cf3a', draw: c => solid(starPts(40), c)},
+  heart:   {re: /\bhearts?\b/, name: 'heart', col: '#d8453b', draw: c => {
+      const p = []; for (let i = 0; i < 48; i++) { const t = i / 48 * 6.2832; p.push([2.3 * 16 * Math.pow(Math.sin(t), 3), -2.3 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]); } solid(p, c); }},
+  circle:  {re: /\b(circles?|balls?|dot)\b/, name: 'circle', col: '#4a90d9', draw: c => solid(ell(0, 0, 31, 31, 0, 28), c)},
+  square:  {re: /\b(squares?|box(?:es)?|blocks?)\b/, name: 'square', col: '#2fa99a', draw: c => solid([[-29, -29], [29, -29], [29, 29], [-29, 29]], c)},
+  triangle: {re: /\btriangles?\b/, name: 'triangle', col: '#ef8a2b', draw: c => solid([[0, -36], [33, 25], [-33, 25]], c)},
+  diamond: {re: /\bdiamonds?\b|\bgems?\b|\bjewels?\b/, name: 'diamond', col: '#4a90d9', draw: c => solid([[0, -40], [29, 0], [0, 40], [-29, 0]], c)},
+  eye:     {re: /\beyes?\b/, name: 'eye', needsAdd: 1, col: '#1f2a18', slots: [[300, 258], [236, 248], [364, 248], [300, 198], [176, 300], [424, 300]], draw: c => {
+      const e = ell(0, 0, 34, 40); fill(e, '#fffdf4'); line(e, OUTLINE, 3, true); fill(ell(3, 3, 15, 15, 0, 20), c); fill(ell(-2, -3, 5, 5, 0, 12), '#fff'); }},
+  nose:    {re: /\bnoses?\b/, name: 'nose', needsAdd: 1, col: '#9a57bd', slots: [[300, 262], [300, 562], [166, 442], [434, 442]], draw: c => {
+      solid(ell(0, 0, 38, 32), c); fill(ell(-13, -12, 10, 6, -0.5, 16), 'rgba(255,255,255,.6)'); }}
+};
+const FREE_SLOTS = [[300, 262], [166, 442], [434, 442], [300, 562], [232, 250], [368, 250], [300, 640]];   // where loose shapes go by default
+const SPIRAL = [[0, 0], [-62, 0], [62, 0], [-31, -52], [31, -52], [0, 54], [-94, -42], [94, -42]];
+const PLACES = {head: [300, 214], top: [300, 214], forehead: [300, 262], nose: [300, 408], chin: [300, 562], mouth: [300, 505], sweater: [300, 640], shirt: [300, 640],
+  chest: [300, 640], tummy: [300, 650], sprout: [312, 92], earL: [62, 292], earR: [538, 292], cheekL: [166, 442], cheekR: [434, 442], eyeL: [228, 335], eyeR: [372, 335],
+  browL: [228, 268], browR: [372, 268], ear: [62, 292], cheek: [166, 442], eye: [228, 335], brow: [228, 268], face: [300, 385], middle: [300, 385]};
+
+function kitOp(op) {                      // carry out one kit step; returns words for the caption when it has something better to say
+  const ex = look.extras, P = look.parts, [what, a, b, c2, d, e2] = op;
+  if (what === 'undo') { Object.assign(look, JSON.parse(hist.pop())); return; }
+  if (what === 'clear') { look.extras = []; return; }
+  if (what === 'hide') { for (const id of a) P[id].hidden = true; return; }
+  if (what === 'hideOne') { const id = a.find(i => !P[i].hidden); if (!id) return 'Already gone.'; P[id].hidden = true; return; }
+  if (what === 'show') { for (const id of a) P[id].hidden = false; return; }
+  if (what === 'move') { for (const id of a) { const p = P[id], ctr = PARTS[id]; if (b.to) { p.dx = b.to[0] - ctr[0]; p.dy = b.to[1] - ctr[1]; } else { p.dx += b.by[0]; p.dy += b.by[1]; } p.hidden = false; } return; }
+  if (what === 'rot') { for (const id of a) P[id].rot = b === 'flip' ? (Math.abs(P[id].rot) > 3 ? 0 : Math.PI) : P[id].rot + b; return; }
+  if (what === 'scale') { for (const id of a) P[id].s = Math.max(0.4, Math.min(2.4, P[id].s * b)); return; }
+  if (what === 'eyes') {
+    look.extras = ex.filter(x => x.kind !== 'eye');
+    P.eyeL.hidden = P.eyeR.hidden = a < 2;
+    if (a === 1) look.extras.push({kind: 'eye', x: 300, y: 335, rot: 0, s: 1.35, color: look.eyeL});
+    for (let i = 0; i < Math.min(8, a - 2); i++) { const sl = KIT.eye.slots[i % 6]; look.extras.push({kind: 'eye', x: sl[0], y: sl[1], rot: 0, s: 1, color: look.eyeL}); }
+    return;
+  }
+  const kind = a, K = KIT[kind], mine = ex.filter(x => x.kind === kind);
+  if (what === 'rm') {
+    if (!mine.length) { if (kind === 'leaf') { P.sprout.hidden = true; return 'No sprout.'; } return 'He has no ' + (K.plural || K.name) + '.'; }
+    look.extras = ex.filter(x => x.kind !== kind); return;
+  }
+  if (what === 'rotK') { for (const x of mine) x.rot = b === 'flip' ? (Math.abs(x.rot) > 3 ? 0 : Math.PI) : x.rot + b; return mine.length ? undefined : 'He has no ' + K.name + '.'; }
+  if (what === 'scaleK') { for (const x of mine) x.s = Math.max(0.4, Math.min(2.6, x.s * b)); return mine.length ? undefined : 'He has no ' + K.name + '.'; }
+  if (what === 'moveK') { for (const x of mine) { if (b.to) { x.x = b.to[0]; x.y = b.to[1]; } else { x.x += b.by[0]; x.y += b.by[1]; } } return mine.length ? undefined : 'He has no ' + K.name + '.'; }
+  if (what === 'add') {                   // ['add', kind, count, colour, place, side, explicit]
+    if (kind === 'leaf' && c2 && !e2 && !mine.length && !d) { look.leaf = c2; return 'A ' + op[7] + ' sprout.'; }   // "leaves pink" with no added leaves means his sprout
+    if (c2 && !e2 && mine.length && !d) { for (const x of mine) x.color = c2; return op[7].charAt(0).toUpperCase() + op[7].slice(1) + ' ' + (mine.length > 1 ? (K.plural || K.name + 's') : K.name) + '.'; }   // "the hat red" recolours an existing one
+    if (K.single) look.extras = look.extras.filter(x => x.kind !== kind);
+    let n = K.single ? 0 : mine.length;
+    const slots = K.slots || FREE_SLOTS, color = c2 || K.col || darken(look.skin, 0.28);
+    for (let i = 0; i < b; i++, n++) {
+      if (look.extras.length >= 40) return 'That’s plenty!';
+      let x, y, rot = 0, fx = 1;
+      if (d && Array.isArray(d[0])) { const q = d[i % d.length], lap = Math.floor(i / d.length); x = q[0]; y = q[1] - lap * 56; }   // one on each side
+      else if (d) { const o = SPIRAL[i % SPIRAL.length]; x = d[0] + o[0]; y = d[1] + o[1]; }
+      else {
+        let si = n % slots.length;
+        if (K.pair && b === 1 && !mine.length && slots.length > 2) si = slots.length - 1;      // a single horn sits in the middle
+        const sl = slots[si], lap = Math.floor(n / slots.length); x = sl[0] + lap * 16; y = sl[1] - lap * 22; rot = sl[2] || 0;
+      }
+      if (kind === 'eyepatch' && (e2 === 'right' || (d && !Array.isArray(d[0]) && d[0] > 300))) { x = 372; y = 335; fx = -1; }
+      look.extras.push({kind, x, y, rot, s: 1, fx, color});
+    }
+    return;
+  }
+}
 applyLook();
 
 /* ---------- sound: everything is synthesised, nothing is played from a file ---------- */
@@ -476,6 +620,7 @@ function draw() {
   ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const s = Math.max(surprise, look.mood === 'surprised' ? 0.85 : 0);
+  PT = null;
 
   // ground shadow
   ctx.fillStyle = 'rgba(0,0,0,.16)';
@@ -487,40 +632,52 @@ function draw() {
   line(collarPts, C.swLine, 12); line(collarPts, C.collar, 7);
 
   // sprout
-  line(stem, C.leafLine, 12); line(stem, C.stem, 7);
-  fill(leafA, look.leaf); line(leafA, C.leafLine, 2.5, true); line(ribA, 'rgba(47,79,37,.55)', 2);
-  fill(leafB, C.leafB); line(leafB, C.leafLine, 2.5, true); line(ribB, 'rgba(47,79,37,.55)', 2);
+  if (usePart('sprout')) {
+    line(stem, C.leafLine, 12); line(stem, C.stem, 7);
+    fill(leafA, look.leaf); line(leafA, C.leafLine, 2.5, true); line(ribA, 'rgba(47,79,37,.55)', 2);
+    fill(leafB, C.leafB); line(leafB, C.leafLine, 2.5, true); line(ribB, 'rgba(47,79,37,.55)', 2);
+  }
 
   // ears
-  for (const [o, inn, col] of [[earL, earInL, C.earL], [earR, earInR, C.earR]]) {
+  for (const [id, o, inn, col] of [['earL', earL, earInL, C.earL], ['earR', earR, earInR, C.earR]]) {
+    if (!usePart(id)) continue;
     fill(o, col); line(o, darken(col, 0.55), 3, true); fill(inn, '#d9917f');
   }
 
   // head
+  PT = null;
   fill(headPts, radial(248, 300, 340, C.head));
   line(headPts, OUTLINE, 3.5, true);
 
   // cheeks and freckles
-  ctx.globalAlpha = 0.6; fill(cheekL, look.cheekL); fill(cheekR, look.cheekR); ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(47,79,37,.5)';
-  for (const f of freckles) { const q = wp(f[0], f[1]); ctx.beginPath(); ctx.arc(q[0], q[1], 3.2, 0, 6.3); ctx.fill(); }
+  ctx.globalAlpha = 0.6;
+  if (usePart('cheekL')) fill(cheekL, look.cheekL);
+  if (usePart('cheekR')) fill(cheekR, look.cheekR);
+  ctx.globalAlpha = 1;
+  if (usePart('freckles')) {
+    ctx.fillStyle = 'rgba(47,79,37,.5)';
+    for (const f of freckles) { const q = tp(f[0], f[1]); ctx.beginPath(); ctx.arc(q[0], q[1], 3.2, 0, 6.3); ctx.fill(); }
+  }
 
   // mouth: a grin that pops open when he is stretched
-  const open = 0.1 + 0.9 * s, frown = look.mood === 'sad' || look.mood === 'angry';
-  const L = [222, frown ? 514 : 490], R = [378, frown ? 514 : 490];
-  const lipTop = frown ? quad(L, [300, 472], R) : quad(L, [300, 508 - 10 * s], R);
-  const lipBot = frown ? quad(R, [300, 486 + 96 * open], L) : quad(R, [300, 528 + 96 * open], L);
-  const mouth = lipTop.concat(lipBot);
-  fill(mouth, '#3a1730');
-  ctx.save(); trace(mouth); ctx.clip();
-  fill(ell(300, 548 + 44 * open, 44, 12 + 22 * open), '#e2718a');
-  fill(tooth, '#fffdf2');
-  ctx.restore();
-  line(mouth, OUTLINE, 3.5, true);
+  if (usePart('mouth')) {
+    const open = 0.1 + 0.9 * s, frown = look.mood === 'sad' || look.mood === 'angry';
+    const L = [222, frown ? 514 : 490], R = [378, frown ? 514 : 490];
+    const lipTop = frown ? quad(L, [300, 472], R) : quad(L, [300, 508 - 10 * s], R);
+    const lipBot = frown ? quad(R, [300, 486 + 96 * open], L) : quad(R, [300, 528 + 96 * open], L);
+    const mouth = lipTop.concat(lipBot);
+    fill(mouth, '#3a1730');
+    ctx.save(); trace(mouth); ctx.clip();
+    fill(ell(300, 548 + 44 * open, 44, 12 + 22 * open), '#e2718a');
+    if (!look.parts.tooth.hidden) fill(tooth, '#fffdf2');
+    ctx.restore();
+    line(mouth, OUTLINE, 3.5, true);
+  }
 
   // eyes follow the pointer
   const E = look.eyeScale, lid = look.mood === 'sleepy' ? 0.5 : 1;
   for (const [ex, ey] of EYES) {
+    if (!usePart(ex < 300 ? 'eyeL' : 'eyeR')) continue;
     const wk = ex > 300 && clock - winkT < 0.45 ? 0.06 : 1;
     const eye = ell(ex, ey, 44 * E, Math.max(3, 50 * E * (1 + 0.14 * s) * blink * lid * wk));
     fill(eye, '#fffdf4');
@@ -536,12 +693,23 @@ function draw() {
   // brows
   const bm = look.mood === 'sad' ? [6, 2, -18] : look.mood === 'angry' ? [-12, 4, 12] : [0, 0, 0], by = -26 * (E - 1);
   const bl = smooth([[186, 276 - 14 * s + bm[0] + by], [228, 262 - 20 * s + bm[1] + by], [268, 277 - 12 * s + bm[2] + by]], false, 6);
-  line(bl, C.brow, 11); line(mirror(bl), C.brow, 11);
+  if (usePart('browL')) line(bl, C.brow, 11);
+  if (usePart('browR')) line(mirror(bl), C.brow, 11);
 
   // nose
-  fill(nosePts, radial(286, 394, 70 * Math.max(1, look.noseScale), C.nose));
-  line(nosePts, C.noseLine, 3, true);
-  fill(noseShine, 'rgba(255,255,255,.6)');
+  if (usePart('nose')) {
+    fill(nosePts, radial(286, 394, 70 * Math.max(1, look.noseScale), C.nose));
+    line(nosePts, C.noseLine, 3, true);
+    fill(noseShine, 'rgba(255,255,255,.6)');
+  }
+
+  // everything that has been added to him, in the order it was added
+  for (const e of look.extras) {
+    const k = KIT[e.kind]; if (!k) continue;
+    PT = {cx: 0, cy: 0, s: e.s, fx: e.fx || 1, cos: Math.cos(e.rot), sin: Math.sin(e.rot), dx: e.x, dy: e.y};
+    k.draw(e.color);
+  }
+  PT = null;
 
   if (clay && layers.length && !unwinding) {
     const c = wp(300, 408), r = 66 + 5 * Math.sin(clock * 5);
@@ -713,8 +881,130 @@ const FEAT = {
 const ALL = ['nose', 'cheekL', 'cheekR', 'earL', 'earR', 'sprout', 'mouth'];
 const cmdQ = []; let cmdGap = 0;
 
+/* ---------- understanding kit requests: remove, bring back, add, move, turn and resize any part ---------- */
+const NUM = {a: 1, an: 1, one: 1, another: 1, single: 1, two: 2, pair: 2, couple: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  some: 3, few: 3, several: 4, many: 6, lots: 6, bunch: 6, zero: 0, no: 0};
+const PLACE_RE = /\b(on top of|on to|onto|on|above|over|under|below|beneath|underneath|to|at|near|beside|by|in the middle of|in)\s+(?:top of\s+)?(?:his|her|its|the|bramble'?s)?\s*(left |right )?(top of (?:his |the )?head|head|top|forehead|nose|chin|ears?|cheeks?|mouth|sweater|shirt|chest|tummy|eyes?|sprout|(?:eye)?brows?|face|middle)\b/;
+const BUILTIN = [   // [words, left id, right id (or null for a one-off part), label]
+  [/(?:eye)?brows?/, 'browL', 'browR', 'eyebrow'], [/eyes?/, 'eyeL', 'eyeR', 'eye'], [/ears?/, 'earL', 'earR', 'ear'], [/cheeks?/, 'cheekL', 'cheekR', 'cheek'],
+  [/nose|snout/, 'nose', null, 'nose'], [/mouth|lips?|smile|grin/, 'mouth', null, 'mouth'], [/tooth|teeth/, 'tooth', null, 'tooth'],
+  [/sprout|plant|stem|stalk/, 'sprout', null, 'sprout'], [/freckles?/, 'freckles', null, 'freckles']];
+function findBuiltins(c) {                // -> {ids, label, one, rest}: which built-in parts a clause names
+  for (const [re, L, R, lab] of BUILTIN) {
+    const m = c.match(new RegExp('\\b(left|right|both|other)?\\s*(' + re.source + ')\\b'));
+    if (!m) continue;
+    const rest = c.replace(m[0], ' ');
+    if (!R) return {ids: [L], label: lab, rest};
+    const after = c.match(new RegExp('(?:' + re.source + ')\\s+on\\s+(?:the\\s+|his\\s+)?(left|right)\\b'));
+    const side = m[1] === 'left' || m[1] === 'right' ? m[1] : after ? after[1] : '';
+    if (side) return {ids: [side === 'left' ? L : R], label: side + ' ' + lab, rest, side};
+    const plural = /s$/.test(m[2]) || m[1] === 'both';
+    return {ids: [L, R], label: lab + 's', one: !plural, single: lab, rest};
+  }
+  return null;
+}
+function parseKit(c, carry) {
+  const out = (ops, say, verb) => { carry.verb = verb || carry.verb; return {type: 'kit', ops, say}; };
+  if (/\b(undo|go back|never ?mind|oops)\b/.test(c) && hist.length) return out([['undo']], 'Undone.', '');
+  if (/\b(remove|clear|take off|take away|delete|erase|get rid of)\b.*\b(everything|all|extras|decorations|accessories|stuff|things)\b|\btake it all off\b|\bclear (him|it|all)\b/.test(c))
+    return out([['clear']], 'All cleared off.', 'rm');
+
+  // where: "on his head", "under the nose", "above the left eye"
+  let place = null, pair = null, side = '', x = c;
+  const pm = c.match(PLACE_RE);
+  if (pm) {
+    let w = pm[3].replace(/^top of (?:his |the )?head$/, 'head').replace(/^eyebrows?$/, 'brow').replace(/s$/, '');
+    const sd = (pm[2] || '').trim(); side = sd;
+    const key = PLACES[w + (sd === 'right' ? 'R' : 'L')] && /^(ear|cheek|eye|brow)$/.test(w) ? w + (sd === 'right' ? 'R' : 'L') : w;
+    if (PLACES[key]) {
+      place = PLACES[key].slice();
+      if (!sd && /^(ear|cheek|eye|brow)$/.test(w) && (/s$/.test(pm[3]) || /\b(each|both|every)\b/.test(c))) pair = [PLACES[w + 'L'], PLACES[w + 'R']];
+      if (/above|over/.test(pm[1]) && w !== 'head' && w !== 'top') place[1] -= 72;
+      if (/under|below|beneath/.test(pm[1])) place[1] += 72;
+      if (/beside|near|by/.test(pm[1])) place[0] += 80;
+      x = c.replace(pm[0], ' ');
+    }
+  } else if (/\bon top\b/.test(c)) { place = PLACES.head.slice(); x = c.replace(/\bon top\b/, ' '); }
+
+  const rm = /\b(remove|removes|hide|delete|erase|lose|loses|take off|take away|takes off|get rid of|without|rip off|pluck|shave|no more)\b/.test(x) || /^\s*no\b/.test(x);
+  const show = !/\bsnap\b/.test(x) && /\b(bring back|put back|give back|restore|unhide|show|back)\b/.test(x);
+  const add = /\b(add|adds|give|gives|put|puts|place|wear|wears|wearing|stick|draw|grow|grows|attach|needs?|wants?|with|has|have|another|extra|more|second|third)\b/.test(x);
+  const mv = /\b(move|moves|slide|shift|put|place|scoot|nudge|raise|lower)\b/.test(x);
+  const turn = /\b(rotate|turn|tilt|spin|twist|flip)\b|upside[- ]down|sideways/.test(x);
+  const bigger = /\b(big|bigger|large|larger|huge|giant|grow|enormous|biggest|wider|taller)\b/.test(x);
+  const smaller = /\b(small|smaller|tiny|little|shrink|mini|smallest)\b/.test(x);
+  const lot = /\b(lot|really|way|super|much|far|very)\b/.test(x), bit = /\b(little|slightly|bit|tiny)\b/.test(x);
+  const col = Object.keys(NAMED).find(k => new RegExp('\\b' + k + '\\b').test(x));
+  const angle = /upside[- ]down|flip/.test(x) ? 'flip' : /sideways/.test(x) ? Math.PI / 2 : (lot ? Math.PI / 2 : Math.PI / 6) * (/\bleft\b|counter|anti/.test(x) ? -1 : 1);
+  const nm = x.match(/\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|another|pair|couple|some|few|several|many|lots|bunch|zero|no)\b/);
+  const count = nm ? (/^\d+$/.test(nm[1]) ? Math.min(10, +nm[1]) : NUM[nm[1]]) : null;
+  const dirs = [];
+  const dirOf = s2 => { if (/\b(up|upward|upwards|higher|raise)\b/.test(s2)) dirs.push([0, -1]); if (/\b(down|downward|downwards|lower)\b/.test(s2)) dirs.push([0, 1]);
+    if (/\bleft\b/.test(s2)) dirs.push([-1, 0]); if (/\bright\b/.test(s2)) dirs.push([1, 0]); };
+
+  // "three eyes", "one eye", "no eyes"
+  const em = x.match(/\b(no|zero|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:\w+\s+)?eyes?\b/);
+  if (/\bcyclops\b/.test(x)) return out([['eyes', 1]], 'One big eye.', 'add');
+  if (em && !col && !mv && !turn && !bigger && !smaller && !(rm && !/^(no|zero)$/.test(em[1])) && !show) {
+    const n = /^\d+$/.test(em[1]) ? Math.min(10, +em[1]) : NUM[em[1]];
+    return out([['eyes', n]], n === 0 ? 'No eyes.' : n === 1 ? 'One big eye.' : n + ' eyes.', 'add');
+  }
+
+  // something from the kit: hat, leaf, glasses, horns…
+  let kind = null, km = null;
+  for (const k in KIT) {
+    const m = x.match(KIT[k].re); if (!m) continue;
+    if (KIT[k].needsAdd) {                // "eye" and "nose" mean his own unless it is clearly an extra one
+      const extra = new RegExp('\\b(add|another|extra|more|second|third|grow|two|three|four|five|six|seven|eight|nine|ten|\\d+)\\b').test(x) && !/\b(his|the|left|right|both)\s+(?:\w+\s+)?(eyes?|noses?)\b/.test(x);
+      const existing = look.extras.some(e => e.kind === k) && /\b(extra|added|other|new)\b/.test(x);
+      if (!extra && !existing) continue;
+    }
+    kind = k; km = m; break;
+  }
+  if (!kind && carry.kind && (col || bigger || smaller || turn) && !add && !rm && !findBuiltins(x) && !/\b(face|head|skin|him|he|sweater|shirt)\b/.test(x)) { kind = carry.kind; km = ['']; }   // "…and bigger"
+  if (kind) {
+    carry.kind = kind;
+    const K = KIT[kind], plural = /s$|ae$|ves$/.test(km[0]) && !K.single && !/glasses$/.test(km[0]);
+    const bare = /s$|^hair$/.test(K.name);   // "glasses", "hair": no "a"
+    const nice = (n) => { const t = n > 1 ? n + ' ' + (K.plural || K.name + 's') : (bare ? '' : /^[aeiou]/.test(col || K.name) ? 'an ' : 'a ') + (col ? col + ' ' : '') + K.name; return t.charAt(0).toUpperCase() + t.slice(1); };
+    if (rm || (carry.verb === 'rm' && !add && !col && !turn && !mv)) return out([['rm', kind]], 'No more ' + (K.plural || K.name + (K.single || K.always2 ? '' : 's')) + '.', 'rm');
+    if (turn) return out([['rotK', kind, angle]], 'Round it goes.', 'turn');
+    if ((bigger || smaller) && !add) return out([['scaleK', kind, bigger ? 1.3 : 0.77]], (bigger ? 'Bigger ' : 'Smaller ') + K.name + '.', 'size');
+    if (/\b(move|slide|shift|scoot|nudge|raise|lower)\b/.test(x)) {
+      dirOf(x.replace(km[0], ' '));
+      if (place) return out([['moveK', kind, {to: place}]], 'Moved.', 'mv');
+      if (dirs.length) { const st = 45 * (lot ? 2 : bit ? 0.5 : 1); return out([['moveK', kind, {by: [dirs.reduce((a, d) => a + d[0], 0) * st, dirs.reduce((a, d) => a + d[1], 0) * st]}]], 'Moved.', 'mv'); }
+    }
+    let n = count != null && count > 1 ? count : pair ? 2 : count === 1 ? 1 : K.many && plural ? K.many : (K.pair && plural) || K.always2 ? 2 : plural ? 2 : 1;
+    if (K.single) n = 1;
+    const ops = [['add', kind, n, col ? NAMED[col] : null, pair || place, side, add, col]];
+    if (bigger || smaller) ops.push(['scaleK', kind, bigger ? 1.3 : 0.77]);
+    return out(ops, nice(n) + '.', 'add');
+  }
+
+  // one of his own parts
+  const B = findBuiltins(x);
+  if (B) {
+    const anyHidden = B.ids.some(id => look.parts[id].hidden);
+    if (show && anyHidden) return out([['show', B.ids]], 'Back again.', 'show');
+    if (rm || (carry.verb === 'rm' && !add && !show && !col && !turn && !mv && !bigger && !smaller && c.trim().split(/\s+/).length <= 4))
+      return out([[B.one ? 'hideOne' : 'hide', B.ids]], 'No ' + (B.one ? B.single : B.label) + '.', 'rm');
+    if (show || (add && anyHidden && /\b(his|the|back)\b/.test(x))) return out([['show', B.ids]], 'Back again.', 'show');
+    if (turn) return out([['rot', B.ids, angle]], angle === 'flip' ? 'Upside down.' : 'Round it goes.', 'turn');
+    if (mv) {
+      dirOf(B.rest);
+      if (place) return out([['move', B.ids.slice(0, 1), {to: place}]], 'Moved.', 'mv');
+      if (dirs.length) { const st = 45 * (lot ? 2 : bit ? 0.5 : 1); return out([['move', B.ids, {by: [dirs.reduce((a, d) => a + d[0], 0) * st, dirs.reduce((a, d) => a + d[1], 0) * st]}]], 'Moved.', 'mv'); }
+    }
+    const groupSized = /^(nose|eyes?|ears?)$/.test(B.label);                    // those already have their own "bigger / smaller" handling
+    if ((bigger || smaller) && !groupSized) return out([['scale', B.ids, bigger ? 1.3 : 0.77]], (bigger ? 'Bigger ' : 'Smaller ') + B.label + '.', 'size');
+  }
+  if (rm && /\b(head|face|sweater|shirt|body)\b/.test(x)) return out([], 'He needs that.', '');
+  return null;
+}
+
 function parse(text) {                    // plain words in, a list of actions out
-  const acts = []; let lastPulls = [], lastPart = null, lastSide = '';
+  const acts = [], carry = {verb: '', kind: ''}; let lastPulls = [], lastPart = null, lastSide = '';
   const clauses = text.toLowerCase().replace(/[^a-z0-9' ,.;]/g, ' ').split(/\s*(?:,|\.|;|\band then\b|\bthen\b|\band\b|\bplus\b)\s*/);
   for (let c of clauses) {
     c = ' ' + c.trim() + ' ';
@@ -723,8 +1013,10 @@ function parse(text) {                    // plain words in, a list of actions o
     const pullVerb = /\b(pull|stretch|tug|yank|pinch|drag|flick|honk|poke|squeeze|tweak|grab)\b/.test(c);
     if (/\b(reset|normal|original|default|usual)\b/.test(c) && /\b(looks?|colou?rs?|shape|style|appearance)\b/.test(c)) { acts.push({type: 'look', reset: true, say: 'Back to my usual look.'}); lastPulls = []; continue; }
     if (!pullVerb) {
+      const kit = parseKit(c, carry);
+      if (kit) { acts.push(kit); lastPulls = []; lastPart = null; lastSide = ''; continue; }
       const found = /\b(nose|snout)\b/.test(c) ? 'nose' : /\b(shirt|sweater|jumper|top|clothes|jacket|hoodie)\b/.test(c) ? 'sweater'
-        : /\b(sprout|leaf|leaves|plant|hair|stem)\b/.test(c) ? 'leaf' : /\beyes?\b/.test(c) ? 'eye' : /\bcheeks?\b/.test(c) ? 'cheek'
+        : /\b(sprout|plant|stem)\b/.test(c) ? 'leaf' : /\beyes?\b/.test(c) ? 'eye' : /\bcheeks?\b/.test(c) ? 'cheek'
         : /\bears?\b/.test(c) ? 'ear' : /\b(face|skin|head|him|he|bramble|body|goblin)\b/.test(c) ? 'skin' : null;
       const part = found || lastPart || 'skin', label = {skin: 'face', leaf: 'sprout', eye: 'eyes', ear: 'ears', cheek: 'cheeks'}[part] || part;
       const a = {type: 'look'}; let got = false;
@@ -751,7 +1043,7 @@ function parse(text) {                    // plain words in, a list of actions o
       if (/\bblink\b/.test(c)) { a.blink = true; a.say = 'Blink.'; got = true; }
       if (got) { acts.push(a); lastPart = found || lastPart; lastSide = side; lastPulls = []; continue; }
     }
-    lastPart = null; lastSide = '';
+    lastPart = null; lastSide = ''; carry.verb = ''; carry.kind = '';
     const sided = (word, L, R) => {
       const m = c.match(new RegExp('\\b(left|right|both)?\\s*' + word + '(s)?\\b'));
       if (!m) return;
@@ -810,8 +1102,17 @@ function runAction(a) {
   } else if (a.type === 'clay') { if (clay !== a.on) clayBtn.click(); }
   else if (a.type === 'mesh') { if (showMesh !== a.on) meshBtn.click(); }
   else if (a.type === 'sound') { if (soundOn !== a.on) soundBtn.click(); }
+  else if (a.type === 'kit') {
+    const undo = a.ops.length && a.ops[0][0] === 'undo';
+    if (!undo && a.ops.length) pushHist();
+    let say = a.say;
+    for (const op of a.ops) { const r = kitOp(op); if (r) say = r; }
+    applyLook(); track('look', true); quip.textContent = say; audio(); GRAB_SOUND.other();
+    for (let n = 0; n < N; n++) { const q = Math.hypot(rx[n] - 300, ry[n] - 385) || 1; vx[n] += (rx[n] - 300) / q * 90; vy[n] += (ry[n] - 385) / q * 90; }
+  }
   else if (a.type === 'look') {
-    if (a.reset) Object.assign(look, LOOK0);
+    pushHist();
+    if (a.reset) Object.assign(look, cloneLook(LOOK0));
     if (a.color) for (const k of a.color[0]) look[k] = NAMED[a.color[1]];
     if (a.shape) look.noseShape = a.shape;
     if (a.size) {

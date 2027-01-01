@@ -107,6 +107,34 @@ body.math .play-only{display:none}
 const cv = document.getElementById('stage'), ctx = cv.getContext('2d');
 const quip = document.getElementById('quip');
 
+/* ---------- anonymous counts: a tally of opens and which features get used. No cookies, no IDs, nothing about the person. ---------- */
+const track = (() => {
+  const URL_ = 'https://bramble-counter.onrender.com/hit', once = {};
+  let on = location.hostname === 'bramble-q2yw.onrender.com', src = 'direct', sent = 0;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('notrack') === '1') localStorage.setItem('brambleNoTrack', '1');      // open the page once with ?notrack=1 to stop counting your own visits
+    if (q.get('notrack') === '0') localStorage.removeItem('brambleNoTrack');
+    if (localStorage.getItem('brambleNoTrack')) on = false;
+    const tag = (q.get('from') || q.get('utm_source') || '').toLowerCase();
+    let ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (_) {}
+    const hint = tag || ref;
+    src = /youtu|^yt$/.test(hint) ? 'youtube' : /instagram|^ig$/.test(hint) ? 'instagram' : /tiktok/.test(hint) ? 'tiktok'
+      : /facebook|^fb$|fb\.com/.test(hint) ? 'facebook' : /google/.test(hint) ? 'google' : hint && !/onrender\.com$/.test(hint) ? 'other' : 'direct';
+  } catch (_) {}
+  function send(e, onlyOnce) {
+    if (!on || sent > 60 || (onlyOnce && once[e])) return;
+    once[e] = 1; sent++;
+    try { navigator.sendBeacon(URL_, JSON.stringify({e, s: src})); } catch (_) {}
+  }
+  send('visit', true);
+  try {                                     // "devices": the date of the last visit stays on this device and is never sent
+    const today = new Date().toDateString();
+    if (localStorage.getItem('brambleDay') !== today) { localStorage.setItem('brambleDay', today); send('visitor', true); }
+  } catch (_) {}
+  return send;
+})();
+
 /* ---------- design space and spring mesh ---------- */
 const W = 600, H = 700;
 const X0 = -30, Y0 = -10, GW = 660, GH = 730, COLS = 26, ROWS = 28;
@@ -151,6 +179,7 @@ function pullTo(ddx, ddy) {            // rubbery limit: the further you pull, t
 function endGrab(noBake) {
   if (grab.on) {
     const len = Math.hypot(grab.dx, grab.dy);
+    if (len > 10 && !noBake) track('play', true);
     if (math) { if (!noBake) { mathRelease(len); if (len > 10) boing(len / MAXPULL * 0.45); } }
     else if (clay && !noBake) { if (len > 6) bake(len / MAXPULL); }
     else if (len > 10 && !noBake) boing(len / MAXPULL);
@@ -187,7 +216,7 @@ function bake(amt) {                      // freeze the current stretch as a new
     L.x[n] = dx[n] - ox[n]; L.y[n] = dy[n] - oy[n];
     ox[n] = dx[n]; oy[n] = dy[n]; vx[n] = vy[n] = 0;
   }
-  layers.push(L);
+  layers.push(L); track('clay', true);
   tone({type: 'sine', f0: 240, f1: 130, dur: 0.07, peak: 0.18});          // a soft "thup" as the clay sets
 }
 function startUnwind() {
@@ -767,7 +796,7 @@ function runAction(a) {
     if (a.mood) look.mood = a.mood;
     if (a.wink) winkT = clock;
     if (a.blink) blinkT = 0;
-    applyLook(); quip.textContent = a.say; audio(); GRAB_SOUND.other();
+    applyLook(); track('look', true); quip.textContent = a.say; audio(); GRAB_SOUND.other();
     for (let n = 0; n < N; n++) { const q = Math.hypot(rx[n] - 300, ry[n] - 385) || 1; vx[n] += (rx[n] - 300) / q * 90; vy[n] += (ry[n] - 385) / q * 90; }   // a little pop
   }
   else if (a.type === 'wiggle') {
@@ -786,7 +815,7 @@ function runText(t) {
   t = String(t || '').trim(); if (!t) return;
   const acts = parse(t);
   heard.textContent = 'Heard: “' + t + '”' + (acts.length ? '' : ' — I didn’t catch what to do. Try “pull the left ear up” or “snap back”.');
-  cmdQ.push(...acts);
+  cmdQ.push(...acts); if (acts.length) track('command');
 }
 document.getElementById('cmdForm').addEventListener('submit', e => { e.preventDefault(); audio(); runText(cmd.value); cmd.value = ''; });
 
@@ -795,7 +824,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const NO_VOICE = 'Voice isn’t available in this view. Type a command instead, or open the page in Chrome or Safari and allow the microphone.';
 function setMic(on, msg) {
   listening = on; micBtn.setAttribute('aria-pressed', on);
-  micBtn.textContent = on ? 'Listening… tap to stop' : 'Voice control';
+  micBtn.textContent = on ? 'Listening… tap to stop' : 'Voice control'; if (on) track('voice', true);
   if (msg) heard.textContent = msg;
 }
 function startSR() {
@@ -877,7 +906,7 @@ function newRound() {
 }
 function stretchOf(F) { const q = wp(F.x, F.y); return ((q[0] - F.x) * F.dir[0] + (q[1] - F.y) * F.dir[1]) / F.L; }
 function win(msg) {
-  const R = M.round; R.done = true; M.stars++; M.celeT = clock;
+  const R = M.round; R.done = true; M.stars++; M.celeT = clock; track('round');
   quip.textContent = msg; speak(msg); showStars(); mNext.hidden = false;
   [523, 659, 784].forEach((f, i) => tone({type: 'sine', f0: f, f1: f, dur: 0.28, peak: 0.22, at: 0.12 * i}));   // a soft three-note chime
 }
@@ -956,7 +985,7 @@ mathBtn.addEventListener('click', () => {
     if (listening) micBtn.click();
     if (clay) { clay = false; clayBtn.setAttribute('aria-pressed', false); if (layers.length) startUnwind(); }
     cmdQ.length = 0; script = null; endGrab(true);
-    math = true; damp = 11;               // a slower, softer bounce
+    math = true; damp = 11; track('math', true);               // a slower, softer bounce
   } else {
     math = false; damp = DAMP; M.round = null; quip.textContent = 'Back to playing.';
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (_) {}

@@ -1139,13 +1139,30 @@ function queueStep(dt) {                  // one thing at a time, in the order i
 const heard = document.getElementById('heard'), micBtn = document.getElementById('micBtn'), cmd = document.getElementById('cmd');
 /* ---------- saying hello: the first time voice is turned on, Bramble asks your name and greets you ---------- */
 let talking = false, introduced = false, awaitName = false, awaitTimer = 0, friend = '';   // the name lives only in this page's memory; it is never saved or sent
+// Devices ship several voices; pick the most natural-sounding English one instead of the default.
+let bestVoice = null;
+function pickVoice() {
+  try {
+    let top = -99;
+    for (const v of speechSynthesis.getVoices()) {
+      if (!/^en/i.test(v.lang)) continue;
+      let sc = 0;
+      if (/natural|neural|premium|enhanced|siri/i.test(v.name)) sc += 6;
+      if (/google|samantha|ava|allison|zoe|aria|jenny|libby|sonia|karen|moira|tessa|serena/i.test(v.name)) sc += 3;
+      if (/en[-_]US/i.test(v.lang)) sc += 2;
+      if (/espeak|compact|eloquence|albert|bad news|bahh|bells|boing|bubbles|cellos|fred|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|good news|rocko|shelley|grandma|grandpa|sandy|flo|eddy|reed/i.test(v.name)) sc -= 8;
+      if (sc > top) { top = sc; bestVoice = v; }
+    }
+  } catch (_) {}
+}
+try { if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); } } catch (_) {}
 function voiceSay(text, then) {           // speak a line (or just show it if the device cannot talk or sound is off)
   quip.textContent = text;
   const done = () => { setTimeout(() => { talking = false; if (then) then(); }, 350); };
   try {
     if (!soundOn || !window.speechSynthesis) throw 0;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.pitch = 1.25; u.lang = 'en-US';
+    const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.pitch = 1.08; u.lang = 'en-US'; if (bestVoice) { u.voice = bestVoice; u.lang = bestVoice.lang; }
     let finished = false; const fin = () => { if (!finished) { finished = true; done(); } };
     u.onend = fin; u.onerror = fin; setTimeout(fin, 2500 + text.length * 90);          // never get stuck "talking"
     talking = true; speechSynthesis.speak(u);
@@ -1244,7 +1261,7 @@ function speak(t) {
   try {
     if (!soundOn || !$('mSpeak').checked || !window.speechSynthesis) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(t); u.rate = 0.85; u.lang = 'en-US'; speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(t); u.rate = 0.88; u.lang = 'en-US'; if (bestVoice) { u.voice = bestVoice; u.lang = bestVoice.lang; } speechSynthesis.speak(u);
   } catch (_) {}
 }
 function pick(list, not) { let v; do v = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && v === not); return v; }

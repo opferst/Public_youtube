@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bramble, the pullable face</title>
-<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Buttons pull each feature for you, and toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. Spoken or typed commands can also change how he looks: the colour of his face, nose, eyes, sweater or sprout, the shape and size of his nose, bigger or smaller eyes and ears, and moods such as sad, surprised, sleepy or grumpy. A face-stretch toy drawn live on a canvas.">
+<meta name="claude:search" content="An interactive cartoon face you can grab and stretch. Drag the nose, cheeks, ears or leaf sprout of Bramble, an original green garden goblin, and it springs back with a rubbery wobble. Rubbery sound effects follow the pull: a creak that rises as you stretch, a boing on release, a honk for the nose. Toggles mute the sound or show the spring mesh underneath. In Clay-Face mode every pull stays put like modelling clay until you tap his nose, then the pulls undo one by one in reverse order, each with a bounce and its sound played backwards. Voice control lets you say or type what should happen, such as pull the left ear up, pinch both cheeks a lot, clay face on, or snap back. Math mode is a calm learning mode for young children: count pulls out loud, or stretch a feature to the half or whole star, with gentle hints, stars that only add up, and grown-up settings. Spoken or typed commands can also change how he looks: the colour of his face, nose, eyes, sweater or sprout, the shape and size of his nose, bigger or smaller eyes and ears, and moods such as sad, surprised, sleepy or grumpy. A face-stretch toy drawn live on a canvas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&display=swap" rel="stylesheet">
 <style>
@@ -13,7 +13,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
-main{max-width:620px;margin:0 auto;padding:18px 16px 28px;display:flex;flex-direction:column;align-items:center;text-align:center}
+main{max-width:620px;margin:0 auto;padding:10px 14px 10px;display:flex;flex-direction:column;align-items:center;text-align:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -26,18 +26,22 @@ h1 em{font-weight:500;color:var(--accent)}
 .sub{margin:0;color:var(--soft);font-size:15px}
 </style>
 <h1>Meet <em>Bramble.</em></h1>
-<p class="sub play-only">He’s all springs. Grab his nose, a cheek, an ear — then let go.</p>
+<p class="sub play-only">Grab his nose, a cheek, an ear. Then let go.</p>
 
 <style>
-#stage{display:block;width:min(100%,560px,calc((100dvh - 250px)*6/7));min-width:240px;aspect-ratio:6/7;margin:6px auto 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage{display:block;width:min(100%,560px,calc((100dvh - 292px)*6/7));min-width:240px;aspect-ratio:6/7;margin:6px auto 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #stage.pulling{cursor:grabbing}
-#quip{min-height:1.5em;margin:2px 0 10px;font:italic 500 18px/1.3 Fraunces,Georgia,serif;color:var(--accent)}
+body.math #stage{width:min(100%,560px,calc((100dvh - 405px)*6/7));min-width:150px}
+#quip{min-height:1.3em;margin:0 0 6px;font:italic 500 18px/1.3 Fraunces,Georgia,serif;color:var(--accent)}
 </style>
 <canvas id="stage" role="img" aria-label="Bramble, a round green garden goblin with big pointed ears, a plum-coloured nose and a leaf sprout on his head. His face can be grabbed and stretched."></canvas>
 <p id="quip" aria-live="polite">Go on. He doesn’t mind.</p>
 
 <style>
-.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.row{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:center;vertical-align:top}
+.rows{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}
+.row button,.voice button{padding:0 9px;font-size:14px}
+@media (max-width:380px){.row button,.voice button{padding:0 7px;font-size:13px}}
 button{font:600 15px/1 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 button:hover{border-color:var(--accent)}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -45,15 +49,15 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
 </style>
 <style>
 body.math .play-only{display:none}
-#mathPanel{width:100%;margin:0 0 12px}
+#mathPanel{width:100%;margin:0 0 8px}
 .mprompt{margin:0;font:600 clamp(22px,6vw,28px)/1.25 system-ui,-apple-system,sans-serif}
 .mprompt b{font:600 1.7em/1 Fraunces,Georgia,serif;color:var(--accent);padding:0 .12em}
-.mdots{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 0;min-height:40px}
-.mdots span{width:40px;height:40px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font:700 20px/1 system-ui,sans-serif;color:transparent}
+.mdots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 0;min-height:36px}
+.mdots span{width:36px;height:36px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font:700 20px/1 system-ui,sans-serif;color:transparent}
 .mdots span.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
-.mstars{margin:8px 0 0;font-size:30px;letter-spacing:4px;color:var(--accent)}
-#mNext{margin-top:10px;min-height:56px;padding:0 28px;font-size:20px;background:var(--accent);border-color:var(--accent);color:var(--bg)}
-.grown{margin:14px auto 0;max-width:340px;font-size:14px;color:var(--soft);text-align:left}
+.mstars{margin:4px 0 0;font-size:26px;line-height:1.2;letter-spacing:4px;color:var(--accent)}
+#mNext{margin-top:6px;min-height:50px;padding:0 28px;font-size:20px;background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.grown{margin:6px auto 0;max-width:340px;font-size:14px;color:var(--soft);text-align:left}
 .grown summary{cursor:pointer;text-align:center;min-height:32px}
 .grown label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
 .grown select{font:16px system-ui,sans-serif;min-height:40px;padding:0 8px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px}
@@ -71,34 +75,32 @@ body.math .play-only{display:none}
     <label>Read prompts aloud <input id="mSpeak" type="checkbox" checked></label>
   </details>
 </section>
-<div class="row play-only" role="group" aria-label="Pull a feature for me">
-  <button data-act="nose">Honk the nose</button>
-  <button data-act="cheek">Pinch a cheek</button>
-  <button data-act="ear">Tug an ear</button>
-  <button data-act="sprout">Flick the sprout</button>
+<div class="rows">
+<div class="row play-only" id="playRow" role="group" aria-label="Modes">
   <button id="clayBtn" aria-pressed="false">Clay-Face</button>
-  <button id="meshBtn" aria-pressed="false">Show the springs</button>
+  <button id="meshBtn" aria-pressed="false">Springs</button>
 </div>
-<div class="row" style="margin-top:8px">
+<div class="row" id="mainRow">
   <button id="mathBtn" aria-pressed="false">Math mode</button>
   <button id="soundBtn" aria-pressed="true">Sound on</button>
 </div>
+</div>
 
 <style>
-.voice{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px;width:100%}
-#cmdForm{display:flex;gap:6px;flex:1 1 240px;max-width:380px}
+.voice{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:8px;width:100%;max-width:440px}
+#cmdForm{display:flex;gap:6px;flex:1 1 0;min-width:0}
 #cmd{flex:1;min-width:0;min-height:44px;padding:0 14px;font:16px/1 system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:999px}
 #cmd:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#heard{margin:10px 0 0;font-size:14px;color:var(--soft);min-height:2.9em}
+#heard{margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--soft);min-height:1.3em}
 </style>
 <div class="voice play-only">
-  <button id="micBtn" aria-pressed="false">Voice control</button>
+  <button id="micBtn" aria-pressed="false" aria-label="Voice control">Voice</button>
   <form id="cmdForm">
-    <input id="cmd" type="text" autocomplete="off" autocapitalize="off" placeholder="or type: pull the left ear up" aria-label="Tell Bramble what to do">
+    <input id="cmd" type="text" autocomplete="off" autocapitalize="off" placeholder="say or type a command" aria-label="Tell Bramble what to do">
     <button type="submit">Go</button>
   </form>
 </div>
-<p id="heard" class="play-only" aria-live="polite">Say or type things like “pull the left ear up”, “make his face blue”, “left ear yellow”, “give him a pointy nose”, “bigger eyes”, “look sad”, “clay face on”, “snap back”.</p>
+<p id="heard" class="play-only" aria-live="polite">Try “left ear yellow” or “pull the nose down”.</p>
 
 </main>
 <script>
@@ -694,7 +696,7 @@ soundBtn.addEventListener('click', () => {
 meshBtn.addEventListener('click', () => {
   showMesh = !showMesh;
   meshBtn.setAttribute('aria-pressed', showMesh);
-  meshBtn.textContent = showMesh ? 'Hide the springs' : 'Show the springs';
+  
 });
 
 /* ---------- voice and typed commands ---------- */
@@ -847,7 +849,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const NO_VOICE = 'Voice isn’t available in this view. Type a command instead, or open the page in Chrome or Safari and allow the microphone.';
 function setMic(on, msg) {
   listening = on; micBtn.setAttribute('aria-pressed', on);
-  micBtn.textContent = on ? 'Listening… tap to stop' : 'Voice control'; if (on) track('voice', true);
+  micBtn.textContent = on ? 'Listening…' : 'Voice'; if (on) track('voice', true);
   if (msg) heard.textContent = msg;
 }
 function startSR() {

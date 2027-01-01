@@ -149,7 +149,7 @@ function startUnwind() {
 function popLayer() {                     // let go of the newest pull; the springs do the rest
   const L = layers.pop();
   for (let n = 0; n < N; n++) { ox[n] -= L.x[n]; oy[n] -= L.y[n]; }
-  quip.textContent = [...L.text].reverse().join('');
+  quip.textContent = L.text;
   // the pull's sounds, backwards: the creak slides down, then the feature's own sound in reverse
   tone({type: 'sawtooth', f0: 90 + 380 * L.amt, f1: 60, dur: 0.2, peak: 0.09 + 0.12 * L.amt, lp: 500 + 2400 * L.amt});
   boing(Math.max(0.25, L.amt));
